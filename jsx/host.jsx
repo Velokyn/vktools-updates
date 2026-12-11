@@ -47,13 +47,19 @@ function vk_addSubs(json, size) {
   var c = vk_comp(); if (!c) return "Open a comp first.";
   var caps = eval("(" + json + ")"), src = c.selectedLayers[0], off = src ? src.startTime : 0;
   app.beginUndoGroup("VK Subtitles");
+  var cache = {};
   for (var i = caps.length - 1; i >= 0; i--) {
+    if (/\.aep$/i.test(caps[i].f || "") && vk_fromProject(c, caps[i], off, i, cache)) continue;
     var t = c.layers.addText(caps[i].t), doc = t.property("Source Text").value;
     doc.fontSize = size; doc.fillColor = [0.95, 0.9, 0.83]; doc.justification = ParagraphJustification.CENTER_JUSTIFY;
     doc.applyStroke = true; doc.strokeColor = [0.07, 0.05, 0.04]; doc.strokeWidth = size / 12; doc.strokeOverFill = false;
     t.property("Source Text").setValue(doc);
     t.property("Position").setValue([c.width / 2, c.height * 0.78]);
     t.inPoint = off + caps[i].s; t.outPoint = off + caps[i].e; t.name = "SUB " + (i + 1);
+    if (/\.ffx$/i.test(caps[i].f || "")) try {
+      c.openInViewer(); for (var j = 1; j <= c.numLayers; j++) c.layer(j).selected = false;
+      t.selected = true; c.time = Math.max(0, t.inPoint); t.applyPreset(new File(caps[i].f)); vk_setText(t, caps[i].t);
+    } catch (e) {}
   }
   app.endUndoGroup();
   return "Added " + caps.length + " subtitle layers";
@@ -459,4 +465,51 @@ function vk_bg(json) {
     return "Background added without the character";
   } catch (e) { return "ERR:" + e; }
   finally { app.endUndoGroup(); }
+}
+
+function vk_setText(l, text) {
+  var p = l.property("Source Text"); while (p.numKeys) p.removeKey(1);
+  p.expression = ""; var d = p.value; d.text = text; p.setValue(d);
+}
+function vk_findText(item) {
+  var i, r;
+  if (item instanceof CompItem) for (i = 1; i <= item.numLayers; i++) if (item.layer(i) instanceof TextLayer) return item.layer(i);
+  if (item instanceof FolderItem) for (i = 1; i <= item.numItems; i++) { r = vk_findText(item.item(i)); if (r) return r; }
+  return null;
+}
+function vk_fromProject(c, cap, off, i, cache) {
+  try {
+    if (cache[cap.f] === undefined) cache[cap.f] = vk_findText(app.project.importFile(new ImportOptions(new File(cap.f))));
+    if (!cache[cap.f]) return false;
+    cache[cap.f].copyToComp(c);
+    var l = c.layer(1); vk_setText(l, cap.t);
+    l.startTime += off + cap.s - l.inPoint; l.outPoint = off + cap.e; l.name = "SUB " + (i + 1);
+    try { var p = l.property("Position"); if (!p.numKeys) p.setValue([c.width / 2, c.height * 0.7]); } catch (e) {}
+    return true;
+  } catch (e2) { return false; }
+}
+function vk_tiktok(name) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var sel = c.selectedLayers, i, n = 0;
+  app.beginUndoGroup("VK TikTok");
+  if (name === "safe") {
+    var w = c.width, h = c.height, box = [[w, h * 0.1, w / 2, h * 0.05], [w, h * 0.22, w / 2, h * 0.89], [w * 0.14, h * 0.4, w * 0.93, h * 0.58]];
+    for (i = 0; i < box.length; i++) {
+      var s = c.layers.addSolid([1, 0.2, 0.3], "VK Safe zone", Math.round(box[i][0]), Math.round(box[i][1]), 1, c.duration);
+      s.property("Position").setValue([box[i][2], box[i][3]]); s.property("Opacity").setValue(30); s.guideLayer = true; n++;
+    }
+  } else if (name === "punch") {
+    sel.sort(function (a, b) { return a.inPoint - b.inPoint; });
+    for (i = 1; i < sel.length; i += 2) {
+      var sc = sel[i].property("Scale"); if (!sc || sc.numKeys) continue;
+      var v = sc.value; v[0] *= 1.15; v[1] *= 1.15; sc.setValue(v); n++;
+    }
+  } else for (i = 1; i <= c.numLayers; i++) {
+    var L = c.layer(i); if (!(L instanceof TextLayer) || L.name.indexOf("SUB ") !== 0) continue;
+    var q = L.property("Scale"); if (q.numKeys) continue;
+    var b = q.value, t = L.inPoint, f = c.frameDuration;
+    q.setValueAtTime(t, [b[0] * 0.7, b[1] * 0.7, b[2]]); q.setValueAtTime(t + 3 * f, [b[0] * 1.1, b[1] * 1.1, b[2]]); q.setValueAtTime(t + 5 * f, b); n++;
+  }
+  app.endUndoGroup();
+  return n ? "Done: " + n + " layer(s)" : "Nothing to change. Check your selection or captions.";
 }

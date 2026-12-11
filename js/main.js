@@ -349,6 +349,7 @@ $('runSubs').onclick = async () => {
       const l = b.split(/\r?\n/), m = (l[1] || '').split(' --> ');
       return m.length === 2 ? { s: srtTime(m[0]), e: srtTime(m[1]), t: l.slice(2).join(' ') } : null;
     }).filter(Boolean);
+    if (window.vkStyle) window.vkStyle(caps);
     toast(await jsx(`vk_addSubs(${esc(JSON.stringify(caps))}, ${+$('wSize').value || 80})`));
   } catch (e) { log('Subtitles failed: ' + e.message); }
 };

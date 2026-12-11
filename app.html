@@ -205,6 +205,9 @@ details[open]>*:not(summary){animation:rise .3s backwards}
     <div><label>Font size</label><input type="number" id="wSize" value="80"></div></div>
     <button class="btn main" style="width:100%" id="runSubs">Make subtitles from selected layer</button>
   </div>
+  <h3>Smart styles</h3>
+  <div class="card"><div class="stat">Add .ffx text presets or .aep projects. A caption gets a style only when its words match; the rest stay plain. Separate words with commas, or use * for every unmatched caption.</div>
+    <div id="stList"></div><button class="btn wide" id="stAdd">Add style file</button></div>
   <div class="stat">Runs Whisper on your computer. Nothing gets uploaded.</div>
 </section>
 
@@ -336,6 +339,10 @@ details[open]>*:not(summary){animation:rise .3s backwards}
     <button class="btn" data-tool="reverse">Reverse clip order<small>Last clip plays first</small></button>
   </div>
   </div>
+<div class="pane" data-tab="TikTok"><div class="grid">
+    <button class="btn" data-tt="safe">Safe zone guide<small>Rough app button areas</small></button>
+    <button class="btn" data-tt="punch">Punch-in cuts<small>Zooms every other selected clip</small></button>
+    <button class="btn" data-tt="pop">Pop captions<small>Bounce on every SUB layer</small></button></div></div>
 <div class="pane" data-tab="Project">
 
   <div class="grid"><button class="btn" data-tool="organize">Organize project</button><button class="btn" data-tool="unused">Delete unused footage</button></div>
@@ -396,4 +403,5 @@ details[open]>*:not(summary){animation:rise .3s backwards}
 <script src="js/tabs.js"></script>
 <script src="js/extras.js"></script>
 <script src="js/save.js"></script>
+<script src="js/styles.js"></script>
 </body></html>
