@@ -1,4 +1,4 @@
-VK TOOLS 1.14.0
+VK TOOLS 1.14.1
 
 Install: drag VKTools.zxp into your ZXP installer (aescripts ZXP Installer / Anastasiy's), restart After Effects, then Window > Extensions > VK Tools.
 
@@ -8,6 +8,9 @@ It's about 2 GB, so keep the panel open until the Tools tab says it's done. If i
 
 Discord picture: in the Discord Developer Portal open your app > Rich Presence > Art Assets, upload vk_logo.png and name it exactly vk_logo (it can take a few minutes to show up).
 Discord name: rename your app in the Discord Developer Portal to "VK Tools" so it shows "Playing VK Tools". Keep the Discord desktop app open.
+
+1.14.1
+- Fixed the After Effects side of the panel not loading at all (a reserved word in the Motion presets stopped the whole script). This is why the safe zone, Flow change and Motion tools did nothing. If it ever fails to load again, the panel now shows the reason.
 
 1.14.0
 - Safe zone guide fixed: it now shows a phone-app overlay (top tabs, follow, like, comment, save and share buttons, caption, nav bar) with the unsafe areas tinted red. Press it again to remove it.

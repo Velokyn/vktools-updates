@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="9.0" ExtensionBundleId="com.velokyn.vktools" ExtensionBundleVersion="1.14.0" ExtensionBundleName="VK Tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <ExtensionList><Extension Id="com.velokyn.vktools.panel" Version="1.14.0"/></ExtensionList>
+<ExtensionManifest Version="9.0" ExtensionBundleId="com.velokyn.vktools" ExtensionBundleVersion="1.14.1" ExtensionBundleName="VK Tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ExtensionList><Extension Id="com.velokyn.vktools.panel" Version="1.14.1"/></ExtensionList>
   <ExecutionEnvironment>
     <HostList><Host Name="AEFT" Version="[16.0,99.9]"/></HostList>
     <LocaleList><Locale Code="All"/></LocaleList>

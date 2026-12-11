@@ -1,3 +1,5 @@
+var VK_VERSION = "1.14.1";
+function vk_version() { return VK_VERSION; }
 function vk_comp() { var c = app.project.activeItem; return (c && c instanceof CompItem) ? c : null; }
 function vk_compName() { var c = vk_comp(); return c ? c.name : ""; }
 
@@ -756,7 +758,7 @@ function vk_targets(c, defName) {
 }
 var VK_EX = {
   wiggle: { def: "Position", sl: [["VK Wiggle Freq", 3], ["VK Wiggle Amount", 30]], ex: 'wiggle(effect("VK Wiggle Freq")("Slider"), effect("VK Wiggle Amount")("Slider"))' },
-  float: { def: "Position", sl: [["VK Float Amount", 14], ["VK Float Speed", 1]], ex: 'a = effect("VK Float Amount")("Slider"); s = effect("VK Float Speed")("Slider"); d = [Math.sin(time * s * 1.3) * a * 0.5, Math.sin(time * s * 2) * a, 0]; value + d.slice(0, value.length)' },
+  "float": { def: "Position", sl: [["VK Float Amount", 14], ["VK Float Speed", 1]], ex: 'a = effect("VK Float Amount")("Slider"); s = effect("VK Float Speed")("Slider"); d = [Math.sin(time * s * 1.3) * a * 0.5, Math.sin(time * s * 2) * a, 0]; value + d.slice(0, value.length)' },
   swing: { def: "Rotation", sl: [["VK Swing Angle", 12], ["VK Swing Speed", 0.6]], ex: 'a = effect("VK Swing Angle")("Slider"); s = effect("VK Swing Speed")("Slider"); value + Math.sin(time * s * Math.PI * 2) * a' },
   pulse: { def: "Scale", sl: [["VK Pulse Amount", 6], ["VK Pulse Speed", 0.8]], ex: 'a = effect("VK Pulse Amount")("Slider"); s = effect("VK Pulse Speed")("Slider"); value * (1 + Math.sin(time * s * Math.PI * 2) * a / 100)' },
   bounce: { def: "", keys: 2, sl: [["VK Bounce Amount", 6], ["VK Bounce Freq", 3], ["VK Bounce Decay", 5]], ex: 'amp = effect("VK Bounce Amount")("Slider") / 100; freq = effect("VK Bounce Freq")("Slider"); decay = effect("VK Bounce Decay")("Slider"); n = 0; if (numKeys > 0) { n = nearestKey(time).index; if (key(n).time > time) n--; } if (n > 0) { t = time - key(n).time; v = velocityAtTime(key(n).time - 0.001); value + v * amp * Math.sin(freq * t * 2 * Math.PI) / Math.exp(decay * t); } else { value }' },
@@ -857,8 +859,9 @@ function vk_textAnim(kind, by, secs) {
       if (kind === "rise") pr.addProperty("ADBE Text Position 3D").setValue([0, 70, 0]);
       pr.addProperty("ADBE Text Opacity").setValue(0);
       var rs = an.property("ADBE Text Selectors").property(1);
-      var ty = vk_pick(rs, ["ADBE Text Range Type2", "Based On"]); if (ty) try { ty.setValue(by); } catch (e1) {}
-      if (kind === "type") { var sm = vk_pick(rs, ["ADBE Text Selector Smoothness", "Smoothness"]); if (sm) try { sm.setValue(0); } catch (e2) {} }
+      var adv = null; try { adv = rs.property("ADBE Text Range Advanced"); } catch (e0) {}
+      var ty = vk_pick(rs, ["ADBE Text Range Type2"]) || (adv ? vk_pick(adv, ["ADBE Text Range Type2"]) : null); if (ty) try { ty.setValue(by); } catch (e1) {}
+      if (kind === "type") { var sm = vk_pick(rs, ["ADBE Text Selector Smoothness"]) || (adv ? vk_pick(adv, ["ADBE Text Selector Smoothness"]) : null); if (sm) try { sm.setValue(0); } catch (e2) {} }
       var st = vk_pick(rs, ["ADBE Text Percent Start", "ADBE Text Index Start", "Start"]);
       if (!st) throw "Could not find the text range selector.";
       st.setValueAtTime(L.inPoint, 0); st.setValueAtTime(L.inPoint + secs, 100);

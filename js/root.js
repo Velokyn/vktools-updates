@@ -1,3 +1,21 @@
 // Folder this copy of the panel runs from (installed or downloaded)
 window.VK_ROOT = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/[^\/]*$/, '');
-new CSInterface().evalScript('$.evalFile(' + JSON.stringify(window.VK_ROOT + '/jsx/host.jsx') + ')');
+// Load the After Effects side (jsx/host.jsx) and check that it really loaded. If it didn't, say why.
+(function () {
+  const cs = new CSInterface(), want = '1.14.1', file = window.VK_ROOT + '/jsx/host.jsx';
+  const run = code => new Promise(r => cs.evalScript(code, r));
+  const version = () => run('typeof vk_version === "function" ? vk_version() : "none"');
+  const viaFile = () => run('(function(){try{$.evalFile(' + JSON.stringify(file) + ');return "ok"}catch(e){return "ERR "+e.message+" (line "+e.line+")"}})()');
+  const viaText = () => {
+    try { return run(require('fs').readFileSync(file, 'utf8')); } catch (e) { return Promise.resolve('ERR ' + e.message); }
+  };
+  (async () => {
+    let msg = await viaFile(), v = await version();
+    if (v !== want) { const m2 = await viaText(); v = await version(); if (v !== want) msg = msg + ' | ' + m2; }
+    window.vkHostVersion = v;
+    if (v !== want) {
+      window.vkHostError = 'After Effects side failed to load: ' + msg;
+      setTimeout(() => { try { toast(window.vkHostError, 12000); } catch (e) {} }, 1500);
+    }
+  })();
+})();
