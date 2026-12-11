@@ -1,5 +1,5 @@
 {
-  "version": "1.12.0",
+  "version": "1.13.0",
   "files": [
     "app.html",
     "img/pfp_sepia.jpg",
@@ -13,6 +13,8 @@
     "jsx/host.jsx",
     "py/puppet.py",
     "js/styles.js",
-    "js/subs.js"
+    "js/subs.js",
+    "js/motion.js",
+    "js/fav.js"
   ]
 }

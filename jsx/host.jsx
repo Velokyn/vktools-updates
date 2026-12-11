@@ -655,3 +655,236 @@ function vk_tiktok(name) {
   app.endUndoGroup();
   return n ? "Done: " + n + " layer(s)" : "Nothing to change. Check your selection or captions.";
 }
+
+/* ================= v1.13 Motion, Keys, Align, Silence, Export ================= */
+function vk_pick(g, names) { for (var i = 0; i < names.length; i++) { try { var p = g.property(names[i]); if (p) return p; } catch (e) {} } return null; }
+function vk_layerOf(p) { return p.propertyGroup(p.propertyDepth); }
+function vk_slider(L, name, val) {
+  var fx = L.property("ADBE Effect Parade"), e = fx.property(name);
+  if (!e) { e = fx.addProperty("ADBE Slider Control"); e.name = name; e.property(1).setValue(val); }
+  return e;
+}
+function vk_targets(c, defName) {
+  var out = [], sp = c.selectedProperties, i;
+  for (i = 0; i < sp.length; i++) if (sp[i].propertyType === PropertyType.PROPERTY && sp[i].canSetExpression) out.push(sp[i]);
+  if (!out.length && defName) {
+    var ls = c.selectedLayers;
+    for (i = 0; i < ls.length; i++) { try { var q = ls[i].property(defName); if (q && q.canSetExpression) out.push(q); } catch (e) {} }
+  }
+  return out;
+}
+var VK_EX = {
+  wiggle: { def: "Position", sl: [["VK Wiggle Freq", 3], ["VK Wiggle Amount", 30]], ex: 'wiggle(effect("VK Wiggle Freq")("Slider"), effect("VK Wiggle Amount")("Slider"))' },
+  float: { def: "Position", sl: [["VK Float Amount", 14], ["VK Float Speed", 1]], ex: 'a = effect("VK Float Amount")("Slider"); s = effect("VK Float Speed")("Slider"); d = [Math.sin(time * s * 1.3) * a * 0.5, Math.sin(time * s * 2) * a, 0]; value + d.slice(0, value.length)' },
+  swing: { def: "Rotation", sl: [["VK Swing Angle", 12], ["VK Swing Speed", 0.6]], ex: 'a = effect("VK Swing Angle")("Slider"); s = effect("VK Swing Speed")("Slider"); value + Math.sin(time * s * Math.PI * 2) * a' },
+  pulse: { def: "Scale", sl: [["VK Pulse Amount", 6], ["VK Pulse Speed", 0.8]], ex: 'a = effect("VK Pulse Amount")("Slider"); s = effect("VK Pulse Speed")("Slider"); value * (1 + Math.sin(time * s * Math.PI * 2) * a / 100)' },
+  bounce: { def: "", keys: 2, sl: [["VK Bounce Amount", 6], ["VK Bounce Freq", 3], ["VK Bounce Decay", 5]], ex: 'amp = effect("VK Bounce Amount")("Slider") / 100; freq = effect("VK Bounce Freq")("Slider"); decay = effect("VK Bounce Decay")("Slider"); n = 0; if (numKeys > 0) { n = nearestKey(time).index; if (key(n).time > time) n--; } if (n > 0) { t = time - key(n).time; v = velocityAtTime(key(n).time - 0.001); value + v * amp * Math.sin(freq * t * 2 * Math.PI) / Math.exp(decay * t); } else { value }' },
+  delay: { def: "Position", tx: true, sl: [["VK Delay Frames", 4]], ex: 'd = effect("VK Delay Frames")("Slider") * thisComp.frameDuration; thisComp.layer(index - 1).transform(thisProperty.name).valueAtTime(time - d)' },
+  loop: { def: "", keys: 2, sl: [], ex: 'loopOut("cycle")' },
+  pingpong: { def: "", keys: 2, sl: [], ex: 'loopOut("pingpong")' }
+};
+function vk_expr(name) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var t, i, j, n = 0, skipped = 0, bad = 0;
+  if (name === "clear") {
+    t = vk_targets(c, "");
+    if (!t.length) return "Select the properties to clear first.";
+    app.beginUndoGroup("VK Clear expressions");
+    for (i = 0; i < t.length; i++) { try { if (t[i].expression !== "") { t[i].expression = ""; n++; } } catch (e) {} }
+    app.endUndoGroup();
+    return n ? "Removed " + n + " expression(s)" : "Nothing to remove on the selection.";
+  }
+  var def = VK_EX[name]; if (!def) return "Unknown preset.";
+  t = vk_targets(c, def.def);
+  if (!t.length) return def.keys ? "Select a property that has keyframes first." : "Select a layer or a property first.";
+  app.beginUndoGroup("VK " + name);
+  try {
+    for (i = 0; i < t.length; i++) {
+      var p = t[i];
+      if (def.keys && p.numKeys < def.keys) { skipped++; continue; }
+      if (def.tx && !(p.parentProperty && p.parentProperty.matchName === "ADBE Transform Group")) { skipped++; continue; }
+      var L = vk_layerOf(p);
+      for (j = 0; j < def.sl.length; j++) vk_slider(L, def.sl[j][0], def.sl[j][1]);
+      p.expression = def.ex; n++;
+      try { if (p.expressionError) bad++; } catch (e2) {}
+    }
+  } catch (e) { app.endUndoGroup(); return "Error: " + e.toString(); }
+  app.endUndoGroup();
+  if (!n) return def.keys ? "Those properties need 2 or more keyframes." : "That preset only works on Position, Scale, Rotation or Opacity.";
+  return "Added to " + n + " propert" + (n > 1 ? "ies" : "y") + (def.sl.length ? ". Tweak the sliders in Effect Controls." : "") + (bad ? " Check the expression error." : "") + (skipped ? " Skipped " + skipped + "." : "");
+}
+
+function vk_easeKey(p, k) {
+  var d = p.keyInTemporalEase(k).length, a = [], i;
+  for (i = 0; i < d; i++) a.push(new KeyframeEase(0, 33.3333));
+  p.setInterpolationTypeAtKey(k, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+  p.setTemporalEaseAtKey(k, a, a);
+}
+function vk_remap(p, mode) {
+  var ks = p.selectedKeys, d = [], i, k, t0, t1;
+  if (ks.length < 2) return 0;
+  for (i = 0; i < ks.length; i++) {
+    k = ks[i];
+    d.push({ t: p.keyTime(k), v: p.keyValue(k), ii: p.keyInInterpolationType(k), oi: p.keyOutInterpolationType(k), ie: p.keyInTemporalEase(k), oe: p.keyOutTemporalEase(k) });
+  }
+  t0 = d[0].t; t1 = d[d.length - 1].t;
+  for (i = ks.length - 1; i >= 0; i--) p.removeKey(ks[i]);
+  for (i = 0; i < d.length; i++) {
+    var o = d[i], rev = mode === "reverse";
+    var nt = rev ? t0 + t1 - o.t : (mode === "slow" ? t0 + (o.t - t0) * 2 : t0 + (o.t - t0) / 2);
+    var idx = p.addKey(nt); p.setValueAtKey(idx, o.v);
+    try {
+      p.setInterpolationTypeAtKey(idx, rev ? o.oi : o.ii, rev ? o.ii : o.oi);
+      p.setTemporalEaseAtKey(idx, rev ? o.oe : o.ie, rev ? o.ie : o.oe);
+    } catch (e) {}
+  }
+  return d.length;
+}
+function vk_keys(act) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var sp = c.selectedProperties, i, j, n = 0, p, ks;
+  app.beginUndoGroup("VK Keys " + act);
+  try {
+    for (i = 0; i < sp.length; i++) {
+      p = sp[i]; if (p.propertyType !== PropertyType.PROPERTY || !p.selectedKeys.length) continue;
+      ks = p.selectedKeys;
+      if (act === "reverse" || act === "slow" || act === "fast") { n += vk_remap(p, act) ? 1 : 0; continue; }
+      for (j = 0; j < ks.length; j++) {
+        if (act === "ease") vk_easeKey(p, ks[j]);
+        else if (act === "linear") p.setInterpolationTypeAtKey(ks[j], KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+        else if (act === "hold") p.setInterpolationTypeAtKey(ks[j], KeyframeInterpolationType.HOLD, KeyframeInterpolationType.HOLD);
+      }
+      n++;
+    }
+  } catch (e) { app.endUndoGroup(); return "Error: " + e.toString(); }
+  app.endUndoGroup();
+  if (!n) return (act === "reverse" || act === "slow" || act === "fast") ? "Select 2 or more keyframes on a property first." : "Select some keyframes first.";
+  return "Done on " + n + " propert" + (n > 1 ? "ies" : "y");
+}
+
+function vk_textAnim(kind, by, secs) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var sel = c.selectedLayers, i, n = 0;
+  app.beginUndoGroup("VK Text " + kind);
+  try {
+    for (i = 0; i < sel.length; i++) {
+      var L = sel[i]; if (!(L instanceof TextLayer)) continue;
+      var an = L.property("ADBE Text Properties").property("ADBE Text Animators").addProperty("ADBE Text Animator");
+      an.name = "VK " + kind;
+      var pr = an.property("ADBE Text Animator Properties");
+      if (kind === "pop") pr.addProperty("ADBE Text Scale 3D").setValue([0, 0, 0]);
+      if (kind === "rise") pr.addProperty("ADBE Text Position 3D").setValue([0, 70, 0]);
+      pr.addProperty("ADBE Text Opacity").setValue(0);
+      var rs = an.property("ADBE Text Selectors").property(1);
+      var ty = vk_pick(rs, ["ADBE Text Range Type2", "Based On"]); if (ty) try { ty.setValue(by); } catch (e1) {}
+      if (kind === "type") { var sm = vk_pick(rs, ["ADBE Text Selector Smoothness", "Smoothness"]); if (sm) try { sm.setValue(0); } catch (e2) {} }
+      var st = vk_pick(rs, ["ADBE Text Percent Start", "ADBE Text Index Start", "Start"]);
+      if (!st) throw "Could not find the text range selector.";
+      st.setValueAtTime(L.inPoint, 0); st.setValueAtTime(L.inPoint + secs, 100);
+      n++;
+    }
+  } catch (e) { app.endUndoGroup(); return "Error: " + e.toString(); }
+  app.endUndoGroup();
+  return n ? "Added to " + n + " text layer(s)" : "Select a text layer first.";
+}
+function vk_counter(to, secs) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var sel = c.selectedLayers, i, n = 0;
+  app.beginUndoGroup("VK Counter");
+  try {
+    for (i = 0; i < sel.length; i++) {
+      var L = sel[i]; if (!(L instanceof TextLayer)) continue;
+      var s = vk_slider(L, "VK Count", 0).property(1);
+      s.setValueAtTime(L.inPoint, 0); s.setValueAtTime(L.inPoint + secs, to);
+      vk_easeKey(s, 1); vk_easeKey(s, 2);
+      L.property("Source Text").expression = 'n = Math.round(effect("VK Count")("Slider")); n.toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, ",")';
+      n++;
+    }
+  } catch (e) { app.endUndoGroup(); return "Error: " + e.toString(); }
+  app.endUndoGroup();
+  return n ? "Counter added to " + n + " text layer(s)" : "Select a text layer first.";
+}
+
+function vk_align(mode) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var sel = c.selectedLayers, i, n = 0, skip = 0;
+  if (!sel.length) return "Select the layers to align.";
+  app.beginUndoGroup("VK Align " + mode);
+  for (i = 0; i < sel.length; i++) {
+    var L = sel[i];
+    try {
+      if (L.locked || L instanceof CameraLayer || L instanceof LightLayer) { skip++; continue; }
+      var ps = L.property("Position");
+      if (ps.dimensionsSeparated || ps.numKeys) { skip++; continue; }
+      var rr = L.sourceRectAtTime(c.time, false), ap = L.property("Anchor Point").value, sc = L.property("Scale").value, pos = ps.value;
+      var left = pos[0] + (rr.left - ap[0]) * sc[0] / 100, right = left + rr.width * sc[0] / 100;
+      var top = pos[1] + (rr.top - ap[1]) * sc[1] / 100, bottom = top + rr.height * sc[1] / 100;
+      if (mode === "left") pos[0] -= left;
+      else if (mode === "right") pos[0] += c.width - right;
+      else if (mode === "hcenter") pos[0] += c.width / 2 - (left + right) / 2;
+      else if (mode === "top") pos[1] -= top;
+      else if (mode === "bottom") pos[1] += c.height - bottom;
+      else if (mode === "vcenter") pos[1] += c.height / 2 - (top + bottom) / 2;
+      ps.setValue(pos); n++;
+    } catch (e) { skip++; }
+  }
+  app.endUndoGroup();
+  return n ? "Aligned " + n + " layer(s)" + (skip ? ", skipped " + skip + " (keyed, locked or split position)" : "") : "No layers could be aligned. Keyed or locked layers are skipped.";
+}
+
+function vk_silence(json, mode) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var L = c.selectedLayers[0]; if (!L) return "Select the layer first.";
+  var d = eval("(" + json + ")"), sil = d.s, pad = d.pad || 0, a = L.inPoint, b = L.outPoint, keep = [], cur = a, i;
+  if (mode === "mark") {
+    var mp = L.property("Marker"), m = 0;
+    app.beginUndoGroup("VK Mark silences");
+    for (i = 0; i < sil.length; i++) { var mt = L.startTime + sil[i][0]; if (mt >= a && mt <= b) { mp.setValueAtTime(mt, new MarkerValue("Pause")); m++; } }
+    app.endUndoGroup();
+    return "Marked " + m + " pause(s) on the layer";
+  }
+  for (i = 0; i < sil.length; i++) {
+    var s = L.startTime + sil[i][0] + pad, e = L.startTime + sil[i][1] - pad;
+    if (e <= s || e < a || s > b) continue;
+    if (s < a) s = a; if (e > b) e = b;
+    if (s > cur + 0.02) keep.push([cur, s]);
+    if (e > cur) cur = e;
+  }
+  if (b > cur + 0.02) keep.push([cur, b]);
+  if (!keep.length) return "Everything counts as silence at that threshold. Lower it a bit.";
+  if (keep.length === 1 && keep[0][0] <= a + 0.02 && keep[0][1] >= b - 0.02) return "No pauses long enough to cut.";
+  app.beginUndoGroup("VK Remove silence");
+  try {
+    var t = a, saved = 0;
+    for (i = 0; i < keep.length; i++) {
+      var cp = L.duplicate(); cp.inPoint = keep[i][0]; cp.outPoint = keep[i][1];
+      cp.startTime += t - keep[i][0]; t += keep[i][1] - keep[i][0];
+    }
+    saved = (b - a) - (t - a); L.remove();
+  } catch (x) { app.endUndoGroup(); return "Silence cut failed: " + x.toString(); }
+  app.endUndoGroup();
+  return "Cut " + keep.length + " clip(s), removed " + (Math.round(saved * 10) / 10) + "s of silence";
+}
+
+function vk_reformat(w, h, fit, tag) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  app.beginUndoGroup("VK Reformat");
+  try {
+    var nc = app.project.items.addComp(c.name + " " + tag, w, h, 1, c.duration, c.frameRate);
+    var l = nc.layers.add(c), k = fit === "fit" ? Math.min(w / c.width, h / c.height) : Math.max(w / c.width, h / c.height);
+    l.property("Scale").setValue([k * 100, k * 100]);
+    nc.openInViewer(); app.endUndoGroup();
+    return "Made " + nc.name + " (" + w + "x" + h + ")";
+  } catch (e) { app.endUndoGroup(); return "Reformat failed: " + e.toString(); }
+}
+function vk_render(kind) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  try {
+    var rq = app.project.renderQueue;
+    if (kind === "ame") {
+      if (!app.project.file) return "Save your project first, Media Encoder needs it.";
+      rq.items.add(c); rq.queueInAME(false); return "Sent " + c.name + " to Media Encoder";
+    }
+    rq.items.add(c); return "Added " + c.name + " to the Render Queue";
+  } catch (e) { return "Render failed: " + e.toString(); }
+}

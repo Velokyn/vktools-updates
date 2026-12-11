@@ -152,6 +152,40 @@ details[open]>*:not(summary){animation:rise .3s backwards}
 @keyframes fade{from{opacity:0}}
 @keyframes pop{from{transform:scale(.88)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}#splash{display:none}}
+
+/* ===== v1.13 look ===== */
+:root{--r:12px}
+#rail{overflow-y:auto;overflow-x:hidden;background:linear-gradient(180deg,rgba(26,16,11,.92),rgba(12,7,5,.92))}
+#rail .logo{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:9px;border:1px solid rgba(var(--rgb),.35);font-size:12px;letter-spacing:.02em;margin-bottom:8px;background:rgba(var(--rgb),.06)}
+.head{padding:14px 14px 10px;background:linear-gradient(180deg,rgba(18,11,8,.98),rgba(18,11,8,.93));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+h2{font-size:15px;letter-spacing:.2em}
+.sub{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.35}
+.tabs{flex-wrap:nowrap;overflow-x:auto;gap:3px;background:rgba(0,0,0,.32);border:1px solid rgba(var(--rgb),.1);border-radius:11px}
+.tabs button{flex:1 0 auto;padding:6px 11px;border-radius:8px}
+h3{font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.card{background:linear-gradient(180deg,rgba(48,34,25,.72),rgba(28,19,14,.72));border:1px solid rgba(var(--rgb),.12);border-radius:var(--r);box-shadow:0 10px 28px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,240,220,.05)}
+.btn{font-weight:600;background-image:linear-gradient(180deg,rgba(255,236,214,.06),rgba(255,236,214,.015));border-radius:10px}
+.btn small{font-weight:400;line-height:1.3;margin-top:3px}
+.pane .grid>.btn{min-height:58px;display:flex;flex-direction:column;justify-content:center;padding:10px 12px}
+.stat{font-size:11px;line-height:1.4}
+select{-webkit-appearance:none;appearance:none;cursor:pointer;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239a8270' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
+option{background:#1a110b;color:var(--cream)}
+input[type=number]::-webkit-inner-spin-button{display:none}
+.fav{position:absolute;top:5px;right:7px;font-size:13px;line-height:1;color:var(--muted);opacity:0;cursor:pointer;z-index:2;transition:opacity .15s,transform .15s}
+.btn:hover .fav{opacity:.85}.fav:hover{transform:scale(1.25);color:var(--glow)}.fav.on{opacity:1;color:var(--glow)}
+/* flow graph */
+.flowcard{padding:12px 12px 14px}
+#curve{display:block;width:100%;max-width:340px;aspect-ratio:600/720;margin:0 auto;cursor:grab;touch-action:none}
+#curve:active{cursor:grabbing}
+.track{position:relative;height:22px;margin:12px 6px 0;border-radius:11px;background:#0d0806;border:1px solid var(--line)}
+.track i{position:absolute;top:50%;left:6px;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--glow);box-shadow:0 0 12px rgba(var(--rgb),.75)}
+.vals{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.vals label{text-align:center;font-size:10px;letter-spacing:.12em;margin-bottom:4px}
+.vals input{text-align:center;padding:7px 2px}
+#flow .row .btn{min-height:50px}
+/* progress */
+#goalBar{height:8px;border-radius:4px}.bar:has(#goalBar){height:8px;border-radius:4px}
+.pane>.stat{margin-top:8px}
 </style></head>
 <body>
 <div id="wall"></div><canvas id="dust"></canvas>
@@ -175,6 +209,7 @@ details[open]>*:not(summary){animation:rise .3s backwards}
 
 <section id="session">
   <h2>Session</h2>
+  <p class="sub">Your editing time, calendar and daily goal</p>
   <div class="pane" data-tab="Overview">
 <div class="card"><label>Today</label><div class="clock" style="font:600 30px var(--serif)" id="today">00:00:00</div></div>
   <div class="grid" style="margin-bottom:10px"><div class="card" style="margin:0"><label>This month</label><b id="month">0m</b></div><div class="card" style="margin:0"><label>This year</label><b id="year">0m</b></div></div>
@@ -184,20 +219,93 @@ details[open]>*:not(summary){animation:rise .3s backwards}
     <div class="days" id="days"></div></div>
   <div class="card" id="dayCard"><label id="dayTitle">Pick a day</label><div style="font:600 22px var(--serif)" id="dayTime">0m</div><div class="hours" id="dayHours" style="height:40px"></div><div class="hlab"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></div>
 </div>
+<div class="pane" data-tab="Goals">
+  <div class="card">
+    <div class="set"><div>Daily goal<div class="stat">Counts only while you are editing</div></div><select id="goalSel" style="width:92px"><option value="0">Off</option><option value="1">1 hour</option><option value="2">2 hours</option><option value="3" selected>3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="8">8 hours</option></select></div>
+    <div class="bar"><div id="goalBar"></div></div>
+    <div class="stat" id="goalTxt">0m</div>
+  </div>
+  <div class="grid"><div class="card" style="margin:0"><label>Streak</label><b id="streak" style="font:600 20px var(--serif)">0 days</b></div><div class="card" style="margin:0"><label>Best day</label><b id="bestDay" style="font:600 20px var(--serif)">0m</b></div></div>
+  <div class="stat">A day counts toward your streak after 5 minutes of editing.</div>
+</div>
 </section>
 
 <section id="flow">
   <h2>Flow graph</h2>
-  <canvas id="curve" width="600" height="600"></canvas>
-  <div class="row" style="margin-top:8px"><input type="text" id="bez" value="0.42, 0.00, 1.00, 1.00"><button class="btn" style="flex:0 0 auto" id="copyBez">Copy</button></div>
-  <div class="row"><input type="text" id="presetName" placeholder="Preset name" aria-label="Preset name" maxlength="30"><button class="btn" style="flex:0 0 auto" id="savePreset">Save preset</button></div>
-  <div class="grid" id="presets"></div>
-  <div class="row" style="margin-top:8px"><button class="btn" id="restorePresets">Restore built-ins</button><button class="btn main" id="applyEase">Apply to keys</button></div>
-  <div class="stat">Select 2 or more keyframes on a property, then apply.</div>
+  <p class="sub">Drag the two handles, watch the preview, apply to your keys</p>
+  <div class="pane" data-tab="Editor">
+    <div class="card flowcard">
+      <canvas id="curve" width="600" height="720" aria-label="Easing curve editor"></canvas>
+      <div class="track" aria-hidden="true"><i id="ball"></i></div>
+    </div>
+    <div class="vals">
+      <div><label>X1</label><input type="number" id="bz0" step="0.01" min="0" max="1"></div>
+      <div><label>Y1</label><input type="number" id="bz1" step="0.01" min="-0.6" max="1.6"></div>
+      <div><label>X2</label><input type="number" id="bz2" step="0.01" min="0" max="1"></div>
+      <div><label>Y2</label><input type="number" id="bz3" step="0.01" min="-0.6" max="1.6"></div>
+    </div>
+    <div class="row"><button class="btn" id="flipBez">Flip curve<small>Swap ease in and out</small></button><button class="btn" id="copyBez">Copy values<small>Paste into other apps</small></button></div>
+    <button class="btn main" style="width:100%" id="applyEase">Apply to selected keys</button>
+    <div class="stat" style="text-align:center">Select 2 or more keyframes on a property first.</div>
+  </div>
+  <div class="pane" data-tab="Presets">
+    <div class="row"><input type="text" id="presetName" placeholder="Name your curve" aria-label="Preset name" maxlength="30"><button class="btn" style="flex:0 0 auto" id="savePreset">Save current</button></div>
+    <div class="grid" id="presets"></div>
+    <button class="btn" style="width:100%;margin-top:10px;text-align:center" id="restorePresets">Restore built-ins</button>
+  </div>
+</section>
+
+<section id="motion">
+  <h2>Motion</h2>
+  <p class="sub">One-click expressions, text animation and keyframe tools</p>
+  <div class="pane" data-tab="Expressions">
+    <div class="stat" style="margin:0 0 8px">Select a layer, or a property. Sliders are added to the layer so you can tune the feel.</div>
+    <div class="grid">
+      <button class="btn" data-ex="wiggle">Wiggle<small>Frequency and amount sliders</small></button>
+      <button class="btn" data-ex="float">Float<small>Slow idle drift</small></button>
+      <button class="btn" data-ex="swing">Pendulum swing<small>Rotation back and forth</small></button>
+      <button class="btn" data-ex="pulse">Breathing pulse<small>Scale in and out</small></button>
+      <button class="btn" data-ex="bounce">Bounce after keys<small>Springs past the last key</small></button>
+      <button class="btn" data-ex="delay">Delayed follow<small>Trails the layer above</small></button>
+      <button class="btn" data-ex="loop">Loop forever<small>Repeats the keyframes</small></button>
+      <button class="btn" data-ex="pingpong">Ping-pong loop<small>Forwards, then backwards</small></button>
+    </div>
+    <button class="btn" style="width:100%;margin-top:8px;text-align:center" data-ex="clear">Remove expressions from selected</button>
+  </div>
+  <div class="pane" data-tab="Text">
+    <div class="card">
+      <div class="row" style="margin:0"><div><label>Reveal by</label><select id="txBy"><option value="1">Letters</option><option value="3">Words</option><option value="4">Lines</option></select></div>
+      <div><label>Length (seconds)</label><input type="number" id="txLen" value="1" min="0.1" step="0.1"></div></div>
+    </div>
+    <div class="grid">
+      <button class="btn" data-txt="type">Type on<small>Crisp, one by one</small></button>
+      <button class="btn" data-txt="fade">Soft fade in<small>Smooth stagger</small></button>
+      <button class="btn" data-txt="pop">Pop in<small>Grows from nothing</small></button>
+      <button class="btn" data-txt="rise">Rise in<small>Slides up while fading</small></button>
+    </div>
+    <h3>Number counter</h3>
+    <div class="card">
+      <label>Count up to</label><input type="number" id="txTo" value="100">
+      <button class="btn main" style="width:100%;margin-top:10px" id="txCount">Make selected text a counter</button>
+    </div>
+  </div>
+  <div class="pane" data-tab="Keys">
+    <div class="stat" style="margin:0 0 8px">Select keyframes on a property first.</div>
+    <div class="grid">
+      <button class="btn" data-key="ease">Easy ease<small>Smooth in and out</small></button>
+      <button class="btn" data-key="linear">Linear<small>Constant speed</small></button>
+      <button class="btn" data-key="hold">Hold<small>Jump, no blend</small></button>
+      <button class="btn" data-key="reverse">Reverse keys<small>Play the move backwards</small></button>
+      <button class="btn" data-key="slow">Slower x2<small>Spread the keys out</small></button>
+      <button class="btn" data-key="fast">Faster x2<small>Squeeze the keys in</small></button>
+    </div>
+    <div class="stat">Reverse and speed changes reset curved Position paths to automatic.</div>
+  </div>
 </section>
 
 <section id="subs">
   <h2>Auto subtitles</h2>
+  <p class="sub">Captions made on your computer, in your style</p>
   <div class="pane" data-tab="Make">
   <div class="card">
     <div class="row"><div><label>Model</label><select id="wModel"><option>tiny</option><option>base</option><option selected>small</option><option>medium</option><option>large-v3</option></select></div>
@@ -242,17 +350,40 @@ details[open]>*:not(summary){animation:rise .3s backwards}
 </section>
 
 <section id="audio">
-  <h2>AI audio split</h2>
+  <h2>Audio</h2>
+  <p class="sub">Split stems, cut silences and clean up voices</p>
+  <div class="pane" data-tab="Split">
   <div class="card">
     <label>Keep</label>
     <div class="row"><select id="dMode"><option value="both">Vocals + instrumental</option><option value="vocals">Vocals only</option><option value="no_vocals">Instrumental only</option></select></div>
     <button class="btn main" style="width:100%" id="runDemucs">Split selected layer</button>
   </div>
   <div class="stat">Runs Demucs on your computer. The tracks get imported and added to your comp.</div>
+  </div>
+  <div class="pane" data-tab="Silence">
+  <div class="card">
+    <div class="stat" style="margin-bottom:8px">Finds quiet gaps in the selected clip and cuts them out. Everything stays in sync.</div>
+    <label>Quiet below <b id="siTV">-35 dB</b></label><input type="range" id="siT" min="-60" max="-15" value="-35">
+    <div class="row" style="margin-top:8px"><div><label>Shortest gap (sec)</label><input type="number" id="siD" value="0.4" min="0.1" step="0.1"></div><div><label>Keep around cuts (sec)</label><input type="number" id="siP" value="0.08" min="0" step="0.02"></div></div>
+    <button class="btn main" style="width:100%" id="runSilence">Remove silences from selected layer</button>
+    <button class="btn" style="width:100%;margin-top:6px;text-align:center" id="markSilence">Only mark the pauses</button>
+  </div>
+  <div class="stat">Great for talking videos and podcasts. Undo with Ctrl+Z if the cut is too tight.</div>
+  </div>
+  <div class="pane" data-tab="Clean">
+  <div class="card">
+    <div class="set"><div>Noise reduction</div><select id="clLevel" style="width:110px"><option value="off">Off</option><option value="light">Light</option><option value="medium" selected>Medium</option><option value="strong">Strong</option></select></div>
+    <div class="set"><div>Cut low rumble<div class="stat">Removes hum below 90 Hz</div></div><button class="sw on" id="clRumble" aria-label="Cut low rumble"></button></div>
+    <div class="set"><div>Even out loudness<div class="stat">Targets -16 LUFS, the usual for social</div></div><button class="sw on" id="clNorm" aria-label="Even out loudness"></button></div>
+    <button class="btn main" style="width:100%;margin-top:6px" id="runClean">Clean selected layer</button>
+  </div>
+  <div class="stat">Makes a cleaned copy next to your file and adds it to the comp. The original gets muted.</div>
+  </div>
 </section>
 
 <section id="beat">
   <h2>Beat sync</h2>
+  <p class="sub">Find the beat, then cut and animate to it</p>
   <div class="pane" data-tab="Find">
 <div class="card">
     <label>Sensitivity <span id="sensV">60</span></label><input type="range" id="sens" min="10" max="95" value="60">
@@ -306,6 +437,7 @@ details[open]>*:not(summary){animation:rise .3s backwards}
 
 <section id="puppet">
   <h2>AI puppet</h2>
+  <p class="sub">Headbops and body parts from one picture</p>
   <button class="btn" id="pupDrop"><span>Choose a character picture<small>or select an image layer in your comp</small></span><img id="pupPrev" alt="Chosen character"></button>
   <button class="btn" id="pupPick" style="display:none"></button>
   <div class="pane" data-tab="Headbop">
@@ -337,6 +469,7 @@ details[open]>*:not(summary){animation:rise .3s backwards}
 
 <section id="tools">
   <h2>Quick tools</h2>
+  <p class="sub">Small fixes that save a lot of clicks</p>
   <div class="pane" data-tab="Basics">
 <div class="grid">
     <button class="btn" data-tool="null">Null for selected</button><button class="btn" data-tool="adjust">Adjustment layer</button>
@@ -373,14 +506,45 @@ details[open]>*:not(summary){animation:rise .3s backwards}
     <button class="btn" data-tt="safe">Safe zone guide<small>Rough app button areas</small></button>
     <button class="btn" data-tt="punch">Punch-in cuts<small>Zooms every other selected clip</small></button>
     <button class="btn" data-tt="pop">Pop captions<small>Bounce on every SUB layer</small></button></div></div>
+<div class="pane" data-tab="Align">
+  <div class="stat" style="margin:0 0 8px">Aligns each selected layer to the comp edges. For layers without rotation.</div>
+  <div class="grid">
+    <button class="btn" data-al="left">Left edge</button><button class="btn" data-al="right">Right edge</button>
+    <button class="btn" data-al="hcenter">Center across</button><button class="btn" data-al="vcenter">Center down</button>
+    <button class="btn" data-al="top">Top edge</button><button class="btn" data-al="bottom">Bottom edge</button>
+  </div>
+</div>
 <div class="pane" data-tab="Project">
 
   <div class="grid"><button class="btn" data-tool="organize">Organize project</button><button class="btn" data-tool="unused">Delete unused footage</button></div>
 </div>
 </section>
 
+<section id="export">
+  <h2>Export</h2>
+  <p class="sub">Reformat for every platform and send to render</p>
+  <div class="pane" data-tab="Sizes">
+    <div class="card"><label>How the comp sits in the new size</label><select id="szMode"><option value="fill">Fill (crops the edges)</option><option value="fit">Fit (shows everything)</option></select></div>
+    <div class="grid">
+      <button class="btn" data-size="1080,1920,9x16">Vertical 9:16<small>TikTok, Reels, Shorts</small></button>
+      <button class="btn" data-size="1080,1350,4x5">Portrait 4:5<small>Instagram feed</small></button>
+      <button class="btn" data-size="1080,1080,1x1">Square 1:1<small>Feeds and previews</small></button>
+      <button class="btn" data-size="1920,1080,16x9">Wide 16:9<small>YouTube, TV</small></button>
+    </div>
+    <div class="stat">Makes a new comp that holds your current one, so edits to the original carry over.</div>
+  </div>
+  <div class="pane" data-tab="Render">
+    <div class="grid">
+      <button class="btn" data-exp="ame">Send to Media Encoder<small>Keeps After Effects free</small></button>
+      <button class="btn" data-exp="rq">Add to Render Queue<small>The classic way</small></button>
+      <button class="btn" data-tool="frame">Save frame as PNG<small>Next to your project file</small></button>
+    </div>
+  </div>
+</section>
+
 <section id="settings">
   <h2>Settings</h2>
+  <p class="sub">Make it yours</p>
   <div class="pane" data-tab="Look">
   <div class="card"><div class="set"><div>Click sounds</div><button class="sw" id="sndSw" aria-label="Click sounds"></button></div><div class="set"><div>Volume<input type="range" id="sndVol" min="10" max="100"></div></div><div class="set"><div>Accent colour</div><select id="sAccent" style="width:110px"><option value="">Cream</option><option value="rose">Rose</option><option value="sage">Sage</option><option value="sky">Sky</option></select></div></div>
 
@@ -436,4 +600,6 @@ details[open]>*:not(summary){animation:rise .3s backwards}
 <script src="js/save.js"></script>
 <script src="js/styles.js"></script>
 <script src="js/subs.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/fav.js"></script>
 </body></html>

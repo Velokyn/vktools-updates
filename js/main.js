@@ -67,10 +67,12 @@ const ICONS = {
   audio: 'M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2',
   beat: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z',
   tools: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
+  motion: 'M3 15c2.5-9 5-9 7.5 0s5 9 7.5 0M18 9l3 3-3 3',
+  export: 'M12 3v11M7.5 10l4.5 4.5 4.5-4.5M4 20h16',
   settings: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1'
 };
 const svg = k => `<svg class="i" viewBox="0 0 24 24"><path d="${ICONS[k]}"/></svg>`;
-const TABS = [['home', 'Home'], ['session', 'Session'], ['flow', 'Flow graph'], ['subs', 'Subtitles'], ['audio', 'Audio split'], ['beat', 'Beat sync'], ['puppet', 'AI puppet'], ['tools', 'Tools']];
+const TABS = [['home', 'Home'], ['session', 'Session'], ['flow', 'Flow graph'], ['motion', 'Motion'], ['subs', 'Subtitles'], ['audio', 'Audio'], ['beat', 'Beat sync'], ['puppet', 'AI puppet'], ['export', 'Export'], ['tools', 'Tools']];
 function go(id) {
   if (id === 'session') setTimeout(() => { renderCal(); renderDay(); });
   document.querySelectorAll('#rail button,section').forEach(e => e.classList.remove('on'));
@@ -82,8 +84,8 @@ document.querySelectorAll('#rail button').forEach(b => b.onclick = () => go(b.da
 go('home');
 
 /* ---------- Home ---------- */
-const WS = [['puppet', 'AI puppet', 'Auto headbop and body part splitting'], ['session', 'Session', 'Your editing hours and calendar'], ['flow', 'Flow graph', 'Custom easing for your keyframes'], ['beat', 'Beat sync', 'Find beats and cut, zoom and shake on them'],
-  ['subs', 'Subtitles', 'Auto captions, made on your computer'], ['audio', 'Audio split', 'Pull vocals away from the music'], ['tools', 'Tools', 'Quick fixes and editor secrets']];
+const WS = [['puppet', 'AI puppet', 'Auto headbop and body part splitting'], ['session', 'Session', 'Your editing hours and calendar'], ['flow', 'Flow graph', 'Custom easing with a live preview'], ['motion', 'Motion', 'Expressions, text animation and key tools'], ['beat', 'Beat sync', 'Find beats and cut, zoom and shake on them'],
+  ['subs', 'Subtitles', 'Auto captions, made on your computer'], ['audio', 'Audio', 'Split stems, cut silences, clean voices'], ['export', 'Export', 'Resize comps and send to render'], ['tools', 'Tools', 'Quick fixes and editor secrets']];
 $('wsList').innerHTML = WS.map(([k, t, d]) => `<button class="btn ws" data-go="${k}"><span class="ic">${svg(k)}</span><div><b>${t}</b><small>${d}</small></div><span class="stat chev">›</span></button>`).join('');
 const QA = [['beat', 'Find beats', 'beats'], ['flow', 'Jump cuts', 'go:beat'], ['tools', 'Save frame', 'tool:frame'], ['subs', 'Subtitles', 'go:subs']];
 $('qaList').innerHTML = QA.map(([i, t, a]) => `<button class="btn qa" data-qa="${a}">${svg(i)}${t}</button>`).join('');
@@ -179,26 +181,62 @@ setInterval(rpcActivity, 20000);
 if (S.rpcAuto) rpcConnect();
 
 /* ---------- Flow graph ---------- */
-const cv = $('curve'), ctx = cv.getContext('2d'), P = 70, SZ = 600 - P * 2;
-let bz = [0.42, 0, 1, 1], drag = -1;
-const toPx = (x, y) => [P + x * SZ, P + (1 - y) * SZ];
+const cv = $('curve'), ctx = cv.getContext('2d');
+const GX = 74, GY = 30, GW = 480, GH = 300, YMAX = 1.6, YMIN = -0.6;   // unit box is GW x GH, with room above and below for overshoot
+let bz = [0.42, 0, 1, 1], drag = -1, prog = null;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const toPx = (x, y) => [GX + x * GW, GY + (YMAX - y) * GH];
+const bezY = p => {
+  let lo = 0, hi = 1, t = p;
+  for (let i = 0; i < 24; i++) { t = (lo + hi) / 2; const x = 3 * (1 - t) * (1 - t) * t * bz[0] + 3 * (1 - t) * t * t * bz[2] + t * t * t; if (x < p) lo = t; else hi = t; }
+  return 3 * (1 - t) * (1 - t) * t * bz[1] + 3 * (1 - t) * t * t * bz[3] + t * t * t;
+};
 function drawCurve() {
-  ctx.clearRect(0, 0, 600, 600);
-  ctx.strokeStyle = '#3b2b20'; ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) { const g = P + i * SZ / 4; ctx.beginPath(); ctx.moveTo(g, P); ctx.lineTo(g, P + SZ); ctx.moveTo(P, g); ctx.lineTo(P + SZ, g); ctx.stroke(); }
-  const [a, b, c, d] = [toPx(0, 0), toPx(bz[0], bz[1]), toPx(bz[2], bz[3]), toPx(1, 1)];
-  ctx.setLineDash([6, 6]); ctx.strokeStyle = '#8d7461'; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.moveTo(...d); ctx.lineTo(...c); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = '#f3e5d3'; ctx.lineWidth = 6; ctx.shadowColor = '#e9c49f'; ctx.shadowBlur = 14;
+  const glow = css('--glow') || '#e9c49f', tan = css('--tan') || '#b8906f', rgb = css('--rgb') || '233,196,159';
+  const [a, b, c, d] = [toPx(0, 0), toPx(bz[0], bz[1]), toPx(bz[2], bz[3]), toPx(1, 1)], [bx, by] = toPx(0, 1);
+  ctx.clearRect(0, 0, 600, 720); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(' + rgb + ',.05)'; ctx.fillRect(bx, by, GW, GH);
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(' + rgb + ',.1)'; ctx.beginPath();
+  for (let i = 1; i < 4; i++) { ctx.moveTo(bx + GW * i / 4, GY); ctx.lineTo(bx + GW * i / 4, GY + (YMAX - YMIN) * GH); ctx.moveTo(bx, by + GH * i / 4); ctx.lineTo(bx + GW, by + GH * i / 4); }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(' + rgb + ',.4)'; ctx.strokeRect(bx, by, GW, GH);
+  ctx.fillStyle = 'rgba(' + rgb + ',.55)'; ctx.font = '600 20px "Segoe UI",sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText('1', bx - 12, by + 7); ctx.fillText('0', bx - 12, by + GH + 7);
+  ctx.textAlign = 'center'; ctx.fillText('start', bx, by + GH + 34); ctx.fillText('end', bx + GW, by + GH + 34);
+  ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(' + rgb + ',.25)'; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...d); ctx.stroke();
+  ctx.strokeStyle = tan; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.moveTo(...d); ctx.lineTo(...c); ctx.stroke(); ctx.setLineDash([]);
+  const g = ctx.createLinearGradient(a[0], 0, d[0], 0); g.addColorStop(0, tan); g.addColorStop(1, glow);
+  ctx.strokeStyle = g; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.shadowColor = glow; ctx.shadowBlur = 14;
   ctx.beginPath(); ctx.moveTo(...a); ctx.bezierCurveTo(...b, ...c, ...d); ctx.stroke(); ctx.shadowBlur = 0;
-  [b, c].forEach(p => { ctx.fillStyle = '#e9c49f'; ctx.beginPath(); ctx.arc(...p, 14, 0, 7); ctx.fill(); });
-  $('bez').value = bz.map(n => n.toFixed(2)).join(', '); store('bez', bz);
+  [a, d].forEach(p => { ctx.fillStyle = '#f3e5d3'; ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, 7); ctx.fill(); });
+  [b, c].forEach(p => {
+    ctx.fillStyle = 'rgba(' + rgb + ',.18)'; ctx.beginPath(); ctx.arc(p[0], p[1], 24, 0, 7); ctx.fill();
+    ctx.fillStyle = glow; ctx.strokeStyle = '#1a110b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, 7); ctx.fill(); ctx.stroke();
+  });
+  if (prog !== null) { const q = toPx(prog, bezY(prog)); ctx.fillStyle = '#fff6ea'; ctx.shadowColor = glow; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, 7); ctx.fill(); ctx.shadowBlur = 0; }
 }
-const ptr = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 600, (e.clientY - r.top) / r.height * 600]; };
-cv.onpointerdown = e => { const [x, y] = ptr(e); [0, 2].forEach(i => { const [px, py] = toPx(bz[i], bz[i + 1]); if (Math.hypot(px - x, py - y) < 40) drag = i; }); cv.setPointerCapture(e.pointerId); };
-cv.onpointermove = e => { if (drag < 0) return; const [x, y] = ptr(e); bz[drag] = Math.min(1, Math.max(0, (x - P) / SZ)); bz[drag + 1] = Math.min(1.6, Math.max(-0.6, 1 - (y - P) / SZ)); drawCurve(); };
-cv.onpointerup = () => drag = -1;
-$('bez').onchange = () => { const v = $('bez').value.split(',').map(Number); if (v.length === 4 && v.every(n => !isNaN(n))) bz = v; drawCurve(); };
-$('copyBez').onclick = () => { navigator.clipboard.writeText($('bez').value); log('Graph copied'); };
+function commit() {
+  for (let i = 0; i < 4; i++) if (document.activeElement !== $('bz' + i)) $('bz' + i).value = bz[i].toFixed(2);
+  store('bez', bz); drawCurve();
+}
+const ptr = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 600, (e.clientY - r.top) / r.height * 720]; };
+cv.onpointerdown = e => {
+  const [x, y] = ptr(e); let best = 60;
+  [0, 2].forEach(i => { const [px, py] = toPx(bz[i], bz[i + 1]), dist = Math.hypot(px - x, py - y); if (dist < best) { best = dist; drag = i; } });
+  if (drag >= 0) cv.setPointerCapture(e.pointerId);
+};
+cv.onpointermove = e => {
+  if (drag < 0) return; const [x, y] = ptr(e);
+  bz[drag] = Math.min(1, Math.max(0, (x - GX) / GW)); bz[drag + 1] = Math.min(YMAX, Math.max(YMIN, YMAX - (y - GY) / GH)); commit();
+};
+cv.onpointerup = cv.onpointercancel = () => drag = -1;
+for (let i = 0; i < 4; i++) $('bz' + i).onchange = e => {
+  const v = parseFloat(e.target.value); if (!isNaN(v)) bz[i] = i % 2 === 0 ? Math.min(1, Math.max(0, v)) : Math.min(YMAX, Math.max(YMIN, v));
+  commit(); e.target.value = bz[i].toFixed(2);
+};
+$('flipBez').onclick = () => { bz = [1 - bz[2], 1 - bz[3], 1 - bz[0], 1 - bz[1]]; commit(); };
+$('copyBez').onclick = () => { navigator.clipboard.writeText(bz.map(n => n.toFixed(2)).join(', ')); log('Curve values copied'); };
 const builtIn = { 'Ease in': [0.42, 0, 1, 1], 'Ease out': [0, 0, 0.58, 1], 'Ease in out': [0.42, 0, 0.58, 1], 'Flow snap': [0.9, 0, 0.1, 1], 'Hard flow': [0.95, 0, 0.05, 1], 'Linear': [0, 0, 1, 1], 'Overshoot': [0.34, 1.56, 0.64, 1], 'Anticipate': [0.36, -0.5, 0.66, 1] };
 function renderPresets() {
   const mine = store('presets') || {}, hidden = store('hidden') || [], all = Object.assign({}, builtIn, mine);
@@ -208,7 +246,7 @@ function renderPresets() {
     wrap.className = 'preset'; b.className = 'btn'; x.className = 'del'; x.textContent = '×'; x.title = 'Delete ' + n;
     b.innerHTML = `<svg viewBox="-2 -22 44 84"><path d="M0 40C${v[0] * 40} ${40 - v[1] * 40} ${v[2] * 40} ${40 - v[3] * 40} 40 0"/></svg><span></span>`;
     b.querySelector('span').textContent = n;
-    b.onclick = () => { bz = v.slice(); $('presetName').value = mine[n] ? n : ''; drawCurve(); };
+    b.onclick = () => { bz = v.slice(); $('presetName').value = mine[n] ? n : ''; commit(); if (window.vkTab) window.vkTab('flow', 'Editor'); toast('Loaded ' + n, 1400); };
     x.onclick = () => {   // press twice, so nothing disappears by accident
       if (!x.classList.contains('sure')) { x.classList.add('sure'); x.textContent = 'Delete?'; setTimeout(() => { x.classList.remove('sure'); x.textContent = '×'; }, 2000); return; }
       if (mine[n]) { delete mine[n]; store('presets', mine); } else store('hidden', hidden.concat(n));
@@ -225,7 +263,18 @@ $('savePreset').onclick = () => {
 };
 $('restorePresets').onclick = () => { store('hidden', []); renderPresets(); toast('Built-in presets are back'); };
 $('applyEase').onclick = async () => log(await jsx(`vk_applyEase(${bz.join(',')})`));
-bz = store('bez') || bz; drawCurve(); renderPresets();
+// live preview: the ball and the dot on the curve move with the easing you are shaping
+if (!calm) {
+  const t00 = performance.now();
+  (function loop(now) {
+    requestAnimationFrame(loop);
+    if (document.hidden || !cv.offsetParent) return;
+    const k = ((now - t00) % 2600) / 2600; prog = Math.min(1, Math.max(0, (k - 0.1) / 0.55));
+    $('ball').style.left = 'calc(6px + (100% - 12px) * ' + bezY(prog).toFixed(3) + ')';
+    drawCurve();
+  })(t00);
+}
+bz = store('bez') || bz; commit(); renderPresets();
 
 /* ---------- Local AI runners ---------- */
 function cleanEnv(extra) {
