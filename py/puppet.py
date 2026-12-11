@@ -13,13 +13,65 @@ W0, H0 = img.size   # the picture's own size: headbop and background are both re
 lim = 4096 if mode in ('headbop', 'background') else 2500   # only pictures bigger than 4K get shrunk while working
 img.thumbnail((lim, lim))
 _a = np.array(img.getchannel('A'))
+SEG = None
+
+def smart_cut(img):
+    # Several cutout AIs vote on every pixel (the middle answer wins), so one model eating an arm or a sleeve gets outvoted.
+    names = ['isnet-general-use'] + (['u2net_human_seg', 'bria-rmbg'] if OPTS.get('cut', 'best') == 'best' else [])
+    rgb3 = img.convert('RGB'); masks = []
+    for n_ in names:
+        try:
+            if len(names) > 1: print('Removing background (%s)' % n_, flush=True)
+            masks.append(np.array(remove(rgb3, session=new_session(n_), only_mask=True)).astype('float32'))
+        except Exception as e:
+            print('Cutout model %s skipped: %s' % (n_, str(e)[:120]), flush=True)
+    if not masks: sys.exit('No cutout model could run. Press the button again to reinstall the puppet AI.')
+    m_ = np.median(np.stack(masks), 0) if len(masks) >= 3 else np.mean(np.stack(masks), 0)
+    out_ = img.copy(); out_.putalpha(Image.fromarray(m_.clip(0, 255).astype('uint8')))
+    return out_
+
+def body_mask(rgb_):
+    # Soft whole-body outline from the pose AI. Rough, but it never leaves holes in the neck or arms.
+    try:
+        import mediapipe as mp
+        with mp.solutions.pose.Pose(static_image_mode=True, model_complexity=1, enable_segmentation=True) as ps_:
+            r2_ = ps_.process(rgb_)
+        return None if r2_.segmentation_mask is None else r2_.segmentation_mask.astype('float32')
+    except Exception:
+        return None
+
+def fill_gaps(al, rgb_, seg):
+    # Dark neck shadow, a sleeve in shade or the gap between ear and collar often gets cut out as background.
+    # Close narrow notches in the outline, but only where the body outline agrees it is body.
+    import cv2
+    if seg is None: return al
+    IH_, IW_ = al.shape; k_ = int(max(IH_, IW_) * .05) | 1
+    solid = (al > 128).astype('uint8')
+    pd_ = k_
+    closed = cv2.morphologyEx(cv2.copyMakeBorder(solid, pd_, pd_, pd_, pd_, cv2.BORDER_REPLICATE), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_, k_)))[pd_:-pd_, pd_:-pd_]
+    add = ((closed > 0) & (solid == 0) & (seg > .55)).astype('uint8')
+    # never invent big areas: keep only small, narrow pieces
+    n_, lb_, st_, _ = cv2.connectedComponentsWithStats(add, connectivity=8)
+    for i_ in range(1, n_):
+        if st_[i_, 4] > .02 * IH_ * IW_: add[lb_ == i_] = 0
+    if not add.any(): return al
+    soft = cv2.GaussianBlur(add.astype('float32'), (0, 0), 1.5) * 255
+    print('Filled %d px of gaps in the cutout' % int(add.sum()), flush=True)
+    return np.maximum(al, soft.astype('uint8'))
+
 if _has_alpha and (_a < 250).mean() > .02 and (_a > 200).mean() > .02:
     print('Using the transparency already in your picture', flush=True)
     cut = img
 else:
     _has_alpha = False   # an alpha channel with nothing cut out still needs the cutout and hand repair
     print('Removing background', flush=True)
-    cut = remove(img, session=new_session('isnet-general-use'))
+    cut = smart_cut(img)
+    SEG = None
+    try:
+        _rgb0 = np.array(img.convert('RGB')); SEG = body_mask(_rgb0); _al0 = fill_gaps(np.array(cut.getchannel('A')), _rgb0, SEG)
+        cut.putalpha(Image.fromarray(_al0))
+    except Exception as e:
+        print('Skipped gap fill: %s' % e, flush=True)
 # The background remover often eats fingers. Find each hand and cut it again, guided by its skeleton.
 HANDS = []
 try:
@@ -233,6 +285,7 @@ if mode == 'background':
 box = cut.getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox()
 if not box: sys.exit('No character found in that image.')
 cut = cut.crop(box)
+SEGc = SEG[box[1]:box[3], box[0]:box[2]] if SEG is not None else None
 HANDS = [h_ - np.array(box[:2], 'float32') for h_ in HANDS]
 try:   # small see-through holes inside the body (dark clothes, neck shadow) would look like the figure splitting apart
     import cv2
@@ -306,27 +359,84 @@ elif mode == 'headbop':
     # Trace the real jawline with face tracking; the pose estimate can put the chin at the mouth.
     face = None
     if neck_pct <= 0:
+        # Try the face tracker on the plain photo first (it sees faces better without a grey backdrop), then on the cutout,
+        # at a few zoom levels. The first answer whose chin is clearly below the mouth wins.
+        srcs_ = []
         try:
-            r_ = int(1.3 * max(hw, .5 * (ny - top)))
-            x0, y0 = max(0, int(cx) - r_), max(0, top - r_ // 4)
-            crop = Image.new('RGB', cut.size, (127, 127, 127)); crop.paste(cut, mask=cut)
-            crop = np.ascontiguousarray(crop.crop((x0, y0, min(W, x0 + 2 * r_), min(H, y0 + int(2.4 * r_)))))
-            with mp.solutions.face_mesh.FaceMesh(static_image_mode=True, max_num_faces=1, min_detection_confidence=.3) as fm:
-                fr_ = fm.process(crop).multi_face_landmarks
-            if fr_:
-                q = np.array([[x0 + p_.x * crop.shape[1], y0 + p_.y * crop.shape[0]] for p_ in fr_[0].landmark])
-                face = q
-                chin = float(q[152, 1]); ny = chin + .06 * (chin - top); y1 = ny + .14 * (ny - top)
-                cx = float((q[234, 0] + q[454, 0]) / 2); hw = max(hw or 0, abs(float(q[454, 0] - q[234, 0])) / 2 * 1.1)
-        except Exception as e:
-            print('Skipped face tracking: %s' % e, flush=True)
+            srcs_.append(np.ascontiguousarray(np.array(img.convert('RGB'))[box[1]:box[3], box[0]:box[2]]))
+        except Exception:
+            pass
+        _bgc = Image.new('RGB', cut.size, (127, 127, 127)); _bgc.paste(cut, mask=cut); srcs_.append(np.array(_bgc))
+        mouth_y = float(my) if ok else None
+        for zoom_ in (1.3, 1.8, 2.4):
+            if face is not None: break
+            for src_img in srcs_:
+                try:
+                    r_ = int(zoom_ * max(hw, .5 * (ny - top)))
+                    x0, y0 = max(0, int(cx) - r_), max(0, top - r_ // 4)
+                    crop = np.ascontiguousarray(src_img[y0:min(H, y0 + int(2.4 * r_)), x0:min(W, x0 + 2 * r_)])
+                    if crop.size == 0: continue
+                    with mp.solutions.face_mesh.FaceMesh(static_image_mode=True, max_num_faces=1, min_detection_confidence=.25) as fm:
+                        fr_ = fm.process(crop).multi_face_landmarks
+                    if not fr_: continue
+                    q = np.array([[x0 + p_.x * crop.shape[1], y0 + p_.y * crop.shape[0]] for p_ in fr_[0].landmark])
+                    # sanity: the chin must be well below the mouth, or the tracker locked onto something else
+                    if q[152, 1] < q[14, 1] + .5 * abs(q[14, 1] - q[1, 1]): continue
+                    if mouth_y is not None and q[152, 1] < mouth_y: continue
+                    face = q
+                    chin = float(q[152, 1]); ny = chin + .06 * (chin - top); y1 = ny + .14 * (ny - top)
+                    cx = float((q[234, 0] + q[454, 0]) / 2); hw = max(hw or 0, abs(float(q[454, 0] - q[234, 0])) / 2 * 1.1)
+                    break
+                except Exception as e:
+                    print('Skipped face tracking: %s' % e, flush=True)
+        if face is None and ok:
+            # No face found: go by the nose and mouth instead of guessing a spot between mouth and shoulders
+            nose_y = float(lm[0][0][1]); chin = max(float(my) + 1.05 * max(float(my) - nose_y, .03 * H), chin)
+            ny = chin + .06 * (chin - top); y1 = ny + .14 * (ny - top)
+            print('Face tracking found nothing, using the nose and mouth to place the jaw', flush=True)
     pt, ps = int(.12 * H), int(.10 * W); CH, CW = H + pt, W + 2 * ps
     canvas = np.zeros((CH, CW, 4), 'uint8'); canvas[pt:pt + H, ps:ps + W] = np.array(cut)
     gy, gx = np.mgrid[0:CH, 0:CW].astype('float32')
     cxp, nyp, chp = cx + ps, ny + pt, chin + pt
     smooth = lambda x: x * x * (3 - 2 * x)
+    if SEGc is not None:
+        # The neck beside the jaw is usually dark and gets cut out as background. Close that notch (only between head and collar,
+        # only where the body outline says it is body) so the neck never shows a hole when the head moves.
+        segp = np.zeros((CH, CW), 'float32'); segp[pt:pt + H, ps:ps + W] = SEGc
+        zone_n = (np.abs(gx - cxp) < hw * 1.7) & (gy > chp - .45 * hh) & (gy < nyp + .8 * hh)
+        solid_ = (canvas[..., 3] > 128)
+        nz = np.zeros((CH, CW), bool)
+        try:
+            # Candidate notch = what the outline would cover if it were closed around head and shoulder (per side).
+            cand = np.zeros((CH, CW), bool)
+            for sgn_ in (-1, 1):
+                side_ = zone_n & solid_ & ((gx - cxp) * sgn_ > -hw * .2)
+                ys2_, xs2_ = np.where(side_)
+                if len(ys2_) < 50: continue
+                hl_ = np.zeros((CH, CW), 'uint8')
+                cv2.fillConvexPoly(hl_, cv2.convexHull(np.stack([xs2_, ys2_], 1).astype('int32')), 1)
+                cand |= (hl_ > 0) & ~solid_ & zone_n & (segp > .2)
+            if cand.sum() > 200:
+                # Let colour decide: dark neck and shadow look like the body next to them, bright background does not.
+                gm2 = np.full((CH, CW), cv2.GC_BGD, 'uint8')
+                gm2[cand] = cv2.GC_PR_BGD
+                gm2[solid_ & zone_n] = cv2.GC_PR_FGD
+                gm2[cv2.erode(solid_.astype('uint8'), np.ones((9, 9), 'uint8')) > 0] = cv2.GC_FGD
+                gm2[~(zone_n | cv2.dilate(cand.astype('uint8'), np.ones((9, 9), 'uint8')) > 0)] = cv2.GC_BGD
+                cv2.grabCut(np.ascontiguousarray(canvas[..., 2::-1]), gm2, None, np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK)
+                nz = cand & ((gm2 == cv2.GC_FGD) | (gm2 == cv2.GC_PR_FGD))
+                nz = cv2.morphologyEx(nz.astype('uint8'), cv2.MORPH_OPEN, np.ones((5, 5), 'uint8')) > 0
+        except Exception as e:
+            print('Skipped neck repair: %s' % e, flush=True)
+        n2_, lb2_, st2_, _ = cv2.connectedComponentsWithStats(nz.astype('uint8'), connectivity=8)
+        for i2_ in range(1, n2_):
+            if st2_[i2_, 4] > .06 * hh * hh: nz[lb2_ == i2_] = False   # small notches only, never a big patch of background
+        if nz.any():
+            fillnz = (cv2.GaussianBlur(nz.astype('float32'), (0, 0), 2) * 255).astype('uint8')
+            canvas[..., 3] = np.maximum(canvas[..., 3], fillnz)
     # Cut the head out along a U-shaped jaw line, like an editor would with the pen tool.
     jaw = chp - .22 * hh * np.clip(((gx - cxp) / max(hw, 1)) ** 2, 0, 1)
+    jaw0_ = jaw.copy()
     hm = ((gy < jaw) & (np.abs(gx - cxp) < hw * 2.1) & (canvas[..., 3] > 10)).astype('uint8')
     n_, lab, stt, _ = cv2.connectedComponentsWithStats(hm, connectivity=8)
     if n_ < 2: sys.exit('Could not find the head. Set the Neck line slider and try again.')
@@ -362,21 +472,26 @@ elif mode == 'headbop':
         earY = float(max(face[132, 1], face[361, 1])) + pt - .06 * (chin - top)
         k_ = 2 * max(1, int(.012 * hh)) + 1
         face_in = cv2.dilate(oval, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_, k_))) > 0
-        limY = earY - .6 * np.maximum(0, np.abs(gx - cxp) - hw * .8)   # curves up behind the ears, so hair has no flat bottom edge
+        side_w = smooth(np.clip((np.abs(gx - cxp) - hw * .8) / (hw * .5), 0, 1))
+        limY = earY + (chp + .06 * hh - earY) * side_w   # beside the face the head reaches down past the ear to the hair at the nape; the collar stays on the body (cloth mask)
         # cheek just outside the traced outline, against the background, goes with the head so no sliver stays behind
         r_ = 2 * max(2, int(.07 * hh)) + 1; ell_ = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r_, r_))
         rim = (cv2.dilate(oval, ell_) > 0) & (cv2.dilate((canvas[..., 3] < 60).astype('uint8'), ell_) > 0) & (gy < chp - .08 * hh)
         face_in = (face_in | rim) & (canvas[..., 3] > 10)
-        hm = np.where(gy > limY, face_in, hm > 0).astype('uint8')
+        hm0_ = ((gy < np.where(np.abs(gx - cxp) > hw * .9, chp + .06 * hh, jaw0_)) & (np.abs(gx - cxp) < hw * 2.1) & (canvas[..., 3] > 10) & ~cloth).astype('uint8')
+        hm = np.where(gy > limY, face_in, hm0_ > 0).astype('uint8')
         hm = ((cv2.GaussianBlur(hm.astype('float32'), (0, 0), max(1.0, .008 * hh)) > .5) | (face_in & (gy > limY))).astype('uint8')   # no stair steps
         n_, lab, stt, _ = cv2.connectedComponentsWithStats(hm, connectivity=8)
         hm = (lab == 1 + int(np.argmax(stt[1:, 4]))).astype('float32')
     # Take the soft outline with the head, and let the body keep a few pixels under the cut so no seam shows.
-    grown = (cv2.dilate(hm.astype('uint8'), np.ones((9, 9), 'uint8')) > 0) & (gy < jaw) & ~cloth
+    grown = (cv2.dilate(hm.astype('uint8'), np.ones((9, 9), 'uint8')) > 0) & (gy < (np.where(np.abs(gx - cxp) > hw * .9, chp + .07 * hh, jaw) if face is not None else jaw)) & ~cloth
     if face is not None: grown = np.where(gy > limY, hm > 0, grown)
     rest = ((canvas[..., 3] > 128) & ~grown).astype('uint8')
     gone = grown & (cv2.dilate(rest, np.ones((7, 7), 'uint8')) == 0)
     hm = grown.astype('float32')
+    if face is not None:   # soft lower edge: the head fades into the neck instead of ending in a hard line
+        sg_ = max(1.5, .014 * hh); soft_ = cv2.GaussianBlur(hm, (0, 0), sg_)
+        hm = np.where(gy > earY - .05 * hh, np.minimum(1.0, soft_ * 1.25), hm).astype('float32')
     src_ = canvas.astype('float32'); src_[..., :3] *= src_[..., 3:] / 255   # premultiplied, so edges stay clean
     head_l = src_ * hm[..., None]
     body_l = src_ * (~gone)[..., None]

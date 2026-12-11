@@ -40,9 +40,12 @@ $('sDim').oninput = e => { S.dim = +e.target.value; saveS(); applyWall(); };
 $('sBlur').oninput = e => { S.blur = +e.target.value; saveS(); applyWall(); };
 $('sIdle').onchange = e => { S.idle = +e.target.value; saveS(); };
 if (!['best', 'fast'].includes(S.bgEngine)) S.bgEngine = 'best';
+if (!['best', 'fast'].includes(S.cutEngine)) S.cutEngine = 'best';
 delete S.gkey; delete S.gmodel; saveS();
 $('sBgEng').value = S.bgEngine;
 $('sBgEng').onchange = e => { S.bgEngine = e.target.value; saveS(); };
+$('sCutEng').value = S.cutEngine;
+$('sCutEng').onchange = e => { S.cutEngine = e.target.value; saveS(); };
 $('rpcText').onchange = e => { S.rpcText = e.target.value || 'Editing in After Effects'; saveS(); rpcActivity(); };
 $('pickWall').onclick = () => {
   const r = window.cep.fs.showOpenDialog(false, false, 'Choose a wallpaper', '', ['png', 'jpg', 'jpeg', 'gif', 'webp']);
@@ -441,7 +444,12 @@ document.querySelectorAll('[data-pup]').forEach(btn => btn.onclick = async () =>
     if (mode === 'background') {
       if (S.bgEngine === 'best') await ensureDetail();
       tmpOpts = path.join(os.tmpdir(), 'vk_bg_' + Date.now() + '.json');
-      fs.writeFileSync(tmpOpts, JSON.stringify({ engine: S.bgEngine }));
+      fs.writeFileSync(tmpOpts, JSON.stringify({ engine: S.bgEngine, cut: S.cutEngine }));
+      extra.push(tmpOpts);
+    }
+    if (mode === 'parts' || mode === 'cutout' || mode === 'bop') {
+      tmpOpts = path.join(os.tmpdir(), 'vk_cut_' + Date.now() + '.json');
+      fs.writeFileSync(tmpOpts, JSON.stringify({ cut: S.cutEngine }));
       extra.push(tmpOpts);
     }
     if (mode === 'headbop') {
@@ -450,7 +458,7 @@ document.querySelectorAll('[data-pup]').forEach(btn => btn.onclick = async () =>
       tmpOpts = path.join(os.tmpdir(), 'vk_bop_' + Date.now() + '.json');
       fs.writeFileSync(tmpOpts, JSON.stringify(Object.assign(JSON.parse(info), {
         bpm: +$('bpm').value || 120, strength: +$('pupStr').value, sway: +$('pupSway').value, side: +$('pupSide').value,
-        shoulders: +$('pupSh').value, style: $('pupStyle').value, hands: $('pupHands').classList.contains('on') ? 1 : 0 })));
+        shoulders: +$('pupSh').value, style: $('pupStyle').value, cut: S.cutEngine, hands: $('pupHands').classList.contains('on') ? 1 : 0 })));
       extra.push(tmpOpts);
     }
     try { await run([script, img, out, mode, $('pupNeck').value, ...extra], mode === 'headbop' ? 'Making headbop' : mode === 'background' ? 'Removing the character' : 'Building puppet'); }
