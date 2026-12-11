@@ -8,39 +8,84 @@ function vk_sourcePath() {
   return l.source.file.fsName;
 }
 
-function vk_applyEase(x1, y1, x2, y2) {
-  var c = vk_comp(); if (!c) return "Open a comp first.";
-  var props = c.selectedProperties, done = 0;
-  app.beginUndoGroup("VK Flow ease");
-  for (var p = 0; p < props.length; p++) {
-    var pr = props[p];
-    if (!(pr instanceof Property) || pr.selectedKeys.length < 2) continue;
-    var keys = pr.selectedKeys;
-    for (var i = 0; i < keys.length - 1; i++) {
-      var k1 = keys[i], k2 = keys[i + 1];
-      var dt = pr.keyTime(k2) - pr.keyTime(k1); if (dt <= 0) continue;
-      var v1 = pr.keyValue(k1), v2 = pr.keyValue(k2);
-      var n = pr.keyOutTemporalEase(k1).length, diffs = [];
-      if (v1 instanceof Array) {
-        if (n === 1) { var s = 0; for (var d = 0; d < v1.length; d++) s += Math.pow(v2[d] - v1[d], 2); diffs.push(Math.sqrt(s)); }
-        else for (var d2 = 0; d2 < n; d2++) diffs.push(Math.abs(v2[d2] - v1[d2]));
-      } else diffs.push(Math.abs(v2 - v1));
-      var outE = [], inE = [];
-      var ix1 = Math.max(0.1, Math.min(100, x1 * 100)), ix2 = Math.max(0.1, Math.min(100, (1 - x2) * 100));
-      for (var j = 0; j < n; j++) {
-        var avg = diffs[j] / dt;
-        outE.push(new KeyframeEase(x1 > 0.001 ? (y1 / x1) * avg : 0, ix1));
-        inE.push(new KeyframeEase(x2 < 0.999 ? ((1 - y2) / (1 - x2)) * avg : 0, ix2));
-      }
-      pr.setInterpolationTypeAtKey(k1, pr.keyInInterpolationType(k1), KeyframeInterpolationType.BEZIER);
-      pr.setInterpolationTypeAtKey(k2, KeyframeInterpolationType.BEZIER, pr.keyOutInterpolationType(k2));
-      pr.setTemporalEaseAtKey(k1, pr.keyInTemporalEase(k1), outE);
-      pr.setTemporalEaseAtKey(k2, inE, pr.keyOutTemporalEase(k2));
-      done++;
+/* Can this property take a bezier ease? (skips paths, text, markers, etc.) */
+function vk_easeable(p) {
+  if (!(p instanceof Property) || p.numKeys < 2) return false;
+  var t = p.propertyValueType;
+  return t === PropertyValueType.OneD || t === PropertyValueType.TwoD || t === PropertyValueType.ThreeD ||
+    t === PropertyValueType.TwoD_SPATIAL || t === PropertyValueType.ThreeD_SPATIAL || t === PropertyValueType.COLOR;
+}
+function vk_collect(grp, out) {
+  for (var i = 1; i <= grp.numProperties; i++) {
+    var p = grp.property(i);
+    if (p.propertyType === PropertyType.PROPERTY) { if (vk_easeable(p)) out.push(p); }
+    else vk_collect(p, out);
+  }
+}
+/* What to ease:
+   1. keyframes you selected (2+ on a property)
+   2. a selected layer with no keyframes selected -> every keyframe on the properties you
+      picked, or on the whole layer when no property is picked */
+function vk_easeTargets(c) {
+  var out = [], hasKeys = {}, i, j, k, p, L;
+  var sp = c.selectedProperties;
+  for (i = 0; i < sp.length; i++) {
+    p = sp[i]; if (!(p instanceof Property)) continue;
+    var sk = p.selectedKeys; if (!sk || !sk.length) continue;
+    hasKeys[vk_layerOf(p).index] = true;
+    if (sk.length >= 2 && vk_easeable(p)) out.push({ p: p, keys: sk });
+  }
+  var ls = c.selectedLayers;
+  for (i = 0; i < ls.length; i++) {
+    L = ls[i]; if (hasKeys[L.index]) continue;
+    var mine = [], pick = L.selectedProperties;
+    for (j = 0; j < pick.length; j++) {
+      if (pick[j].propertyType === PropertyType.PROPERTY) { if (vk_easeable(pick[j])) mine.push(pick[j]); }
+      else vk_collect(pick[j], mine);
+    }
+    if (!mine.length) vk_collect(L, mine);
+    for (j = 0; j < mine.length; j++) {
+      var all = []; for (k = 1; k <= mine[j].numKeys; k++) all.push(k);
+      out.push({ p: mine[j], keys: all });
     }
   }
-  app.endUndoGroup();
-  return done ? "Flow applied to " + done + " key pair(s)" : "Select 2+ keyframes on a property first.";
+  return out;
+}
+function vk_easePair(pr, k1, k2, x1, y1, x2, y2) {
+  var dt = pr.keyTime(k2) - pr.keyTime(k1); if (dt <= 0) return false;
+  var v1 = pr.keyValue(k1), v2 = pr.keyValue(k2);
+  var n = pr.keyOutTemporalEase(k1).length, diffs = [], d;
+  if (v1 instanceof Array) {
+    if (n === 1) { var s = 0; for (d = 0; d < v1.length; d++) s += Math.pow(v2[d] - v1[d], 2); diffs.push(Math.sqrt(s)); }
+    else for (d = 0; d < n; d++) diffs.push(Math.abs(v2[d] - v1[d]));
+  } else diffs.push(Math.abs(v2 - v1));
+  var outE = [], inE = [];
+  var ix1 = Math.max(0.1, Math.min(100, x1 * 100)), ix2 = Math.max(0.1, Math.min(100, (1 - x2) * 100));
+  for (var j = 0; j < n; j++) {
+    var avg = diffs[j] / dt;
+    outE.push(new KeyframeEase(x1 > 0.001 ? (y1 / x1) * avg : 0, ix1));
+    inE.push(new KeyframeEase(x2 < 0.999 ? ((1 - y2) / (1 - x2)) * avg : 0, ix2));
+  }
+  pr.setInterpolationTypeAtKey(k1, pr.keyInInterpolationType(k1), KeyframeInterpolationType.BEZIER);
+  pr.setInterpolationTypeAtKey(k2, KeyframeInterpolationType.BEZIER, pr.keyOutInterpolationType(k2));
+  pr.setTemporalEaseAtKey(k1, pr.keyInTemporalEase(k1), outE);
+  pr.setTemporalEaseAtKey(k2, inE, pr.keyOutTemporalEase(k2));
+  return true;
+}
+function vk_applyEase(x1, y1, x2, y2) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var done = 0, props = 0, t, i, k;
+  app.beginUndoGroup("VK Flow ease");
+  try {
+    var targets = vk_easeTargets(c);
+    for (t = 0; t < targets.length; t++) {
+      var pr = targets[t].p, keys = targets[t].keys, before = done;
+      for (k = 0; k < keys.length - 1; k++) if (vk_easePair(pr, keys[k], keys[k + 1], x1, y1, x2, y2)) done++;
+      if (done > before) props++;
+    }
+  } finally { app.endUndoGroup(); }
+  return done ? "Flow applied to " + done + " key pair(s) on " + props + " propert" + (props === 1 ? "y" : "ies")
+    : "Select a layer with keyframes, or 2+ keyframes, first.";
 }
 
 function vk_addSubs(json, optsJson) {
@@ -630,17 +675,53 @@ function vk_copyTpl(c, a, cap, off, place) {
   vk_fixExpr(l);
   return l;
 }
-function vk_tiktok(name) {
+/* Safe zone guide: a 1080x1920 app-screen overlay (top bar, follow / like / comment / share
+   column, caption, nav bar, red unsafe areas). Press once to show, again to remove. */
+function vk_guideItem(find) {
+  for (var i = 1; i <= app.project.numItems; i++) {
+    var it = app.project.item(i);
+    if (it instanceof FootageItem && it.name === "VK Safe zone guide") return it;
+  }
+  return null;
+}
+function vk_safeZone(c, root) {
+  var i, L, had = 0, item;
+  app.beginUndoGroup("VK Safe zone");
+  try {
+    for (i = c.numLayers; i >= 1; i--) {
+      L = c.layer(i);
+      if (L.name === "VK Safe zone") { try { L.locked = false; } catch (e0) {} L.remove(); had++; }
+    }
+    if (had) {
+      item = vk_guideItem();
+      try { if (item && item.usedIn.length === 0) item.remove(); } catch (e1) {}
+      return "Safe zone guide hidden";
+    }
+    item = vk_guideItem();
+    if (!item) {
+      var f = new File(root + "/img/safezone.png");
+      if (!f.exists) return "Guide image is missing. Reinstall VK Tools.";
+      var io = new ImportOptions(f); io.importAs = ImportAsType.FOOTAGE;
+      item = app.project.importFile(io); item.name = "VK Safe zone guide";
+    }
+    L = c.layers.add(item);
+    L.name = "VK Safe zone";
+    L.moveToBeginning();
+    try { L.startTime = 0; L.outPoint = c.duration; } catch (e2) {}
+    var s = Math.min(c.width / 1080, c.height / 1920) * 100;
+    L.property("Scale").setValue([s, s]);
+    L.property("Position").setValue([c.width / 2, c.height / 2]);
+    L.guideLayer = true;
+    try { L.locked = true; } catch (e3) {}
+    return "Safe zone guide on. Press again to remove" + (Math.abs(c.width / c.height - 9 / 16) > 0.02 ? " (comp isn't 9:16, so it is fitted inside)" : "");
+  } finally { app.endUndoGroup(); }
+}
+function vk_tiktok(name, root) {
   var c = vk_comp(); if (!c) return "Open a comp first.";
+  if (name === "safe") return vk_safeZone(c, root);
   var sel = c.selectedLayers, i, n = 0;
   app.beginUndoGroup("VK TikTok");
-  if (name === "safe") {
-    var w = c.width, h = c.height, box = [[w, h * 0.1, w / 2, h * 0.05], [w, h * 0.22, w / 2, h * 0.89], [w * 0.14, h * 0.4, w * 0.93, h * 0.58]];
-    for (i = 0; i < box.length; i++) {
-      var s = c.layers.addSolid([1, 0.2, 0.3], "VK Safe zone", Math.round(box[i][0]), Math.round(box[i][1]), 1, c.duration);
-      s.property("Position").setValue([box[i][2], box[i][3]]); s.property("Opacity").setValue(30); s.guideLayer = true; n++;
-    }
-  } else if (name === "punch") {
+  if (name === "punch") {
     sel.sort(function (a, b) { return a.inPoint - b.inPoint; });
     for (i = 1; i < sel.length; i += 2) {
       var sc = sel[i].property("Scale"); if (!sc || sc.numKeys) continue;

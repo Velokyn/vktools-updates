@@ -1,9 +1,10 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "files": [
     "app.html",
     "img/pfp_sepia.jpg",
     "img/pfp_clean.jpg",
+    "img/safezone.png",
     "js/CSInterface.js",
     "js/root.js",
     "js/main.js",

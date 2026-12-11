@@ -1,5 +1,7 @@
 // v1.13: pin favourite tools to Home, daily goal and streak.
 (function () {
+  // grids of buttons with a description line become tidy full-width rows
+  document.querySelectorAll('.pane .grid').forEach(g => { if (g.querySelector('.btn small')) g.classList.add('list'); });
   const ATTRS = ['data-tool', 'data-act', 'data-tt', 'data-ex', 'data-key', 'data-txt', 'data-al', 'data-size', 'data-exp'];
   const selFor = b => {
     for (const a of ATTRS) if (b.hasAttribute(a)) {

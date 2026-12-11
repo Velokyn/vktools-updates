@@ -186,6 +186,28 @@ input[type=number]::-webkit-inner-spin-button{display:none}
 /* progress */
 #goalBar{height:8px;border-radius:4px}.bar:has(#goalBar){height:8px;border-radius:4px}
 .pane>.stat{margin-top:8px}
+
+/* ===== v1.14 cleaner buttons and cards ===== */
+.btn{background:rgba(255,240,220,.05);background-image:none;border:1px solid rgba(var(--rgb),.16);border-radius:9px;padding:9px 12px;font-size:12px;font-weight:600;line-height:1.3;text-align:left;box-shadow:none;transform:none}
+.btn:not(.main):hover,.card:hover{background-image:none}
+.btn:hover{background-color:rgba(var(--rgb),.1);border-color:rgba(var(--rgb),.42);box-shadow:none;transform:none}
+.btn:active{background-color:rgba(var(--rgb),.17);transform:none}
+.btn small{font-size:10.5px;font-weight:400;line-height:1.3;margin-top:2px;color:var(--muted)}
+.btn.main{background:var(--glow);background-image:none;border-color:var(--glow);color:#1a110b;text-align:center;font-weight:700}
+.btn.main:hover{background:#f3d6b6;border-color:#f3d6b6;animation:none;box-shadow:none}
+.btn.main:active{background:#dcb88f}
+.btn:disabled{opacity:.45}
+.ripple{display:none}
+.pane .grid>.btn{min-height:54px;align-items:flex-start;justify-content:center;padding:9px 12px}
+.pane .grid{gap:7px}
+.fav{top:6px;right:8px;font-size:12px}
+.grid.list{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.pane .grid.list>.btn{min-height:50px;padding:8px 14px}
+.card{background:rgba(255,240,220,.035);box-shadow:none;border:1px solid rgba(var(--rgb),.12)}
+h2{background:none;color:var(--glow);text-shadow:none;letter-spacing:.18em}
+section.on h2{animation:none}
+.tabs button{font-size:11.5px;transition:background-color .15s,color .15s}
+.tabs button[aria-selected=true]{animation:none}
 </style></head>
 <body>
 <div id="wall"></div><canvas id="dust"></canvas>
@@ -246,7 +268,7 @@ input[type=number]::-webkit-inner-spin-button{display:none}
     </div>
     <div class="row"><button class="btn" id="flipBez">Flip curve<small>Swap ease in and out</small></button><button class="btn" id="copyBez">Copy values<small>Paste into other apps</small></button></div>
     <button class="btn main" style="width:100%" id="applyEase">Apply to selected keys</button>
-    <div class="stat" style="text-align:center">Select 2 or more keyframes on a property first.</div>
+    <div class="stat" style="text-align:center">Select 2 or more keyframes, or just a layer to ease all of its keyframes.</div>
   </div>
   <div class="pane" data-tab="Presets">
     <div class="row"><input type="text" id="presetName" placeholder="Name your curve" aria-label="Preset name" maxlength="30"><button class="btn" style="flex:0 0 auto" id="savePreset">Save current</button></div>
@@ -503,7 +525,7 @@ input[type=number]::-webkit-inner-spin-button{display:none}
   </div>
   </div>
 <div class="pane" data-tab="TikTok"><div class="grid">
-    <button class="btn" data-tt="safe">Safe zone guide<small>Rough app button areas</small></button>
+    <button class="btn" data-tt="safe">Safe zone guide<small>Shows the app buttons. Press again to hide</small></button>
     <button class="btn" data-tt="punch">Punch-in cuts<small>Zooms every other selected clip</small></button>
     <button class="btn" data-tt="pop">Pop captions<small>Bounce on every SUB layer</small></button></div></div>
 <div class="pane" data-tab="Align">

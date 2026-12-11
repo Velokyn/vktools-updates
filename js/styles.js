@@ -38,6 +38,6 @@
     best = best || list.find(s => s.words.trim() === '*');
     if (best) c.f = best.path;
   });
-  document.querySelectorAll('[data-tt]').forEach(b => b.onclick = async () => toast(await jsx(`vk_tiktok(${esc(b.dataset.tt)})`), 3500));
+  document.querySelectorAll('[data-tt]').forEach(b => b.onclick = async () => toast(await jsx(`vk_tiktok(${esc(b.dataset.tt)},${esc(window.VK_ROOT)})`), 3500));
   draw();
 })();
