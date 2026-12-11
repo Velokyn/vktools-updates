@@ -350,7 +350,9 @@ $('runSubs').onclick = async () => {
       return m.length === 2 ? { s: srtTime(m[0]), e: srtTime(m[1]), t: l.slice(2).join(' ') } : null;
     }).filter(Boolean);
     if (window.vkStyle) window.vkStyle(caps);
-    toast(await jsx(`vk_addSubs(${esc(JSON.stringify(caps))}, ${+$('wSize').value || 80})`));
+    const opts = Object.assign(window.vkSubOpts ? window.vkSubOpts() : {}, { size: +$('wSize').value || 80 });
+    toast('Adding ' + caps.length + ' captions' + (opts.ffx && opts.ffx.length ? ' with your FFX' : '') + '...', 0);
+    toast(await jsx(`vk_addSubs(${esc(JSON.stringify(caps))}, ${esc(JSON.stringify(opts))})`), 4500);
   } catch (e) { log('Subtitles failed: ' + e.message); }
 };
 

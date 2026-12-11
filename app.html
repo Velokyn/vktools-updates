@@ -198,17 +198,47 @@ details[open]>*:not(summary){animation:rise .3s backwards}
 
 <section id="subs">
   <h2>Auto subtitles</h2>
+  <div class="pane" data-tab="Make">
   <div class="card">
     <div class="row"><div><label>Model</label><select id="wModel"><option>tiny</option><option>base</option><option selected>small</option><option>medium</option><option>large-v3</option></select></div>
     <div><label>Language</label><select id="wLang"><option value="">Auto</option><option>en</option><option>pt</option><option>es</option><option>fr</option></select></div></div>
     <div class="row"><div><label>Words per caption</label><select id="wWords"><option>1</option><option selected>3</option><option>5</option><option value="0">Full lines</option></select></div>
-    <div><label>Font size</label><input type="number" id="wSize" value="80"></div></div>
+    <div id="wSizeBox"><label>Font size</label><input type="number" id="wSize" value="80"></div></div>
     <button class="btn main" style="width:100%" id="runSubs">Make subtitles from selected layer</button>
+    <div class="stat" id="subSummary" style="margin-top:8px"></div>
   </div>
-  <h3>Smart styles</h3>
-  <div class="card"><div class="stat">Add .ffx text presets or .aep projects. A caption gets a style only when its words match; the rest stay plain. Separate words with commas, or use * for every unmatched caption.</div>
-    <div id="stList"></div><button class="btn wide" id="stAdd">Add style file</button></div>
   <div class="stat">Runs Whisper on your computer. Nothing gets uploaded.</div>
+  </div>
+
+  <div class="pane" data-tab="Project">
+  <div class="card">
+    <div class="set"><div>Use text from my project<div class="stat">Every caption copies your text layer: font, colours, stroke, effects and animation.</div></div><button class="sw" id="tplSw" aria-label="Use text from my project"></button></div>
+    <label style="margin-top:8px">Project file (.aep)</label>
+    <div class="row"><div class="stat" id="tplName" style="align-self:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">None chosen</div><button class="btn" id="tplPick" style="flex:0 0 auto">Choose project</button></div>
+    <label>Text layer to copy</label>
+    <select id="tplLayer"></select>
+    <div class="stat" id="tplInfo" style="margin:6px 0 8px"></div>
+    <label>Where captions go</label>
+    <select id="tplPlace"><option value="keep">Same spot as in my project</option><option value="bottom">Bottom middle</option><option value="center">Center</option></select>
+    <div class="row" style="margin:8px 0 0"><button class="btn" id="tplScan">Find text again</button><button class="btn" id="tplTest">Test at playhead</button></div>
+  </div>
+  <div class="stat">Save your text in its own small project. VK Tools brings it into a "VK Subtitle styles" folder and swaps in the words. Change the .aep? Press Find text again.</div>
+  </div>
+
+  <div class="pane" data-tab="FFX">
+  <div class="card">
+    <div class="set"><div>Add to every caption<div class="stat">Glow, shake, fades, anything you saved as .ffx. Added top to bottom while the subtitles are made.</div></div><button class="sw" id="ffxSw" aria-label="Add FFX to every caption"></button></div>
+    <div id="ffxList" style="margin-top:6px"></div>
+    <button class="btn" style="width:100%;margin-top:8px" id="ffxAdd">Add .ffx presets</button>
+    <button class="btn" style="width:100%;margin-top:6px" id="ffxNow">Add to subtitles already in this comp</button>
+  </div>
+  <div class="stat">Make one in After Effects: set up your glow on a text layer, select the effects, then Animation &gt; Save Animation Preset.</div>
+  </div>
+
+  <div class="pane" data-tab="Smart">
+  <div class="card"><div class="stat">Add .ffx text presets or .aep projects. A caption gets a style only when its words match; the rest use your Project and FFX settings. Separate words with commas, or use * for every unmatched caption.</div>
+    <div id="stList"></div><button class="btn" style="width:100%" id="stAdd">Add style file</button></div>
+  </div>
 </section>
 
 <section id="audio">
@@ -404,4 +434,5 @@ details[open]>*:not(summary){animation:rise .3s backwards}
 <script src="js/extras.js"></script>
 <script src="js/save.js"></script>
 <script src="js/styles.js"></script>
+<script src="js/subs.js"></script>
 </body></html>
