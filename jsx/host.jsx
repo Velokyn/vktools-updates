@@ -1,0 +1,462 @@
+function vk_comp() { var c = app.project.activeItem; return (c && c instanceof CompItem) ? c : null; }
+function vk_compName() { var c = vk_comp(); return c ? c.name : ""; }
+
+function vk_sourcePath() {
+  var c = vk_comp(); if (!c) return "ERR:Open a comp first.";
+  var l = c.selectedLayers[0]; if (!l) return "ERR:Select a video or audio layer.";
+  if (!l.source || !l.source.file) return "ERR:That layer isn't a file. Pick footage or audio.";
+  return l.source.file.fsName;
+}
+
+function vk_applyEase(x1, y1, x2, y2) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var props = c.selectedProperties, done = 0;
+  app.beginUndoGroup("VK Flow ease");
+  for (var p = 0; p < props.length; p++) {
+    var pr = props[p];
+    if (!(pr instanceof Property) || pr.selectedKeys.length < 2) continue;
+    var keys = pr.selectedKeys;
+    for (var i = 0; i < keys.length - 1; i++) {
+      var k1 = keys[i], k2 = keys[i + 1];
+      var dt = pr.keyTime(k2) - pr.keyTime(k1); if (dt <= 0) continue;
+      var v1 = pr.keyValue(k1), v2 = pr.keyValue(k2);
+      var n = pr.keyOutTemporalEase(k1).length, diffs = [];
+      if (v1 instanceof Array) {
+        if (n === 1) { var s = 0; for (var d = 0; d < v1.length; d++) s += Math.pow(v2[d] - v1[d], 2); diffs.push(Math.sqrt(s)); }
+        else for (var d2 = 0; d2 < n; d2++) diffs.push(Math.abs(v2[d2] - v1[d2]));
+      } else diffs.push(Math.abs(v2 - v1));
+      var outE = [], inE = [];
+      var ix1 = Math.max(0.1, Math.min(100, x1 * 100)), ix2 = Math.max(0.1, Math.min(100, (1 - x2) * 100));
+      for (var j = 0; j < n; j++) {
+        var avg = diffs[j] / dt;
+        outE.push(new KeyframeEase(x1 > 0.001 ? (y1 / x1) * avg : 0, ix1));
+        inE.push(new KeyframeEase(x2 < 0.999 ? ((1 - y2) / (1 - x2)) * avg : 0, ix2));
+      }
+      pr.setInterpolationTypeAtKey(k1, pr.keyInInterpolationType(k1), KeyframeInterpolationType.BEZIER);
+      pr.setInterpolationTypeAtKey(k2, KeyframeInterpolationType.BEZIER, pr.keyOutInterpolationType(k2));
+      pr.setTemporalEaseAtKey(k1, pr.keyInTemporalEase(k1), outE);
+      pr.setTemporalEaseAtKey(k2, inE, pr.keyOutTemporalEase(k2));
+      done++;
+    }
+  }
+  app.endUndoGroup();
+  return done ? "Flow applied to " + done + " key pair(s)" : "Select 2+ keyframes on a property first.";
+}
+
+function vk_addSubs(json, size) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var caps = eval("(" + json + ")"), src = c.selectedLayers[0], off = src ? src.startTime : 0;
+  app.beginUndoGroup("VK Subtitles");
+  for (var i = caps.length - 1; i >= 0; i--) {
+    var t = c.layers.addText(caps[i].t), doc = t.property("Source Text").value;
+    doc.fontSize = size; doc.fillColor = [0.95, 0.9, 0.83]; doc.justification = ParagraphJustification.CENTER_JUSTIFY;
+    doc.applyStroke = true; doc.strokeColor = [0.07, 0.05, 0.04]; doc.strokeWidth = size / 12; doc.strokeOverFill = false;
+    t.property("Source Text").setValue(doc);
+    t.property("Position").setValue([c.width / 2, c.height * 0.78]);
+    t.inPoint = off + caps[i].s; t.outPoint = off + caps[i].e; t.name = "SUB " + (i + 1);
+  }
+  app.endUndoGroup();
+  return "Added " + caps.length + " subtitle layers";
+}
+
+function vk_importAudio(list) {
+  var c = vk_comp(), files = list.split("|"), src = c ? c.selectedLayers[0] : null, n = 0;
+  app.beginUndoGroup("VK Audio split");
+  for (var i = 0; i < files.length; i++) {
+    var f = new File(files[i]); if (!f.exists) continue;
+    var item = app.project.importFile(new ImportOptions(f)); n++;
+    if (c) { var l = c.layers.add(item); if (src) { l.startTime = src.startTime; l.moveBefore(src); } }
+  }
+  if (src && n) src.audioEnabled = false;
+  app.endUndoGroup();
+  return n ? "Imported " + n + " track(s), original audio muted" : "No output files found.";
+}
+
+function vk_tool(name) {
+  var c = vk_comp(), sel = c ? c.selectedLayers : [], i;
+  if (!c && name !== "organize" && name !== "unused") return "Open a comp first.";
+  app.beginUndoGroup("VK " + name);
+  try {
+    if (name === "null") { var nl = c.layers.addNull(); nl.name = "VK Control"; for (i = 0; i < sel.length; i++) sel[i].parent = nl; }
+    else if (name === "adjust") { var a = c.layers.addSolid([1, 1, 1], "VK Adjust", c.width, c.height, c.pixelAspect, c.duration); a.adjustmentLayer = true; }
+    else if (name === "center") for (i = 0; i < sel.length; i++) {
+      var L = sel[i], r = L.sourceRectAtTime(c.time, false), ap = L.property("Anchor Point"), pos = L.property("Position");
+      if (ap.numKeys || pos.numKeys) continue;
+      var na = [r.left + r.width / 2, r.top + r.height / 2], old = ap.value;
+      ap.setValue(na.length < old.length ? na.concat([old[2]]) : na);
+      var sc = L.property("Scale").value, pv = pos.value;
+      pv[0] += (na[0] - old[0]) * sc[0] / 100; pv[1] += (na[1] - old[1]) * sc[1] / 100; pos.setValue(pv);
+    }
+    else if (name === "sequence") { var t = sel.length ? sel[0].inPoint : 0; for (i = 0; i < sel.length; i++) { sel[i].startTime += t - sel[i].inPoint; t = sel[i].outPoint; } }
+    else if (name === "trim") { var ws = c.workAreaStart, wd = c.workAreaDuration; for (i = 1; i <= c.numLayers; i++) { var lk = c.layer(i).locked; c.layer(i).locked = false; c.layer(i).startTime -= ws; c.layer(i).locked = lk; } c.duration = wd; c.workAreaStart = 0; }
+    else if (name === "precomp") { var idx = []; for (i = 0; i < sel.length; i++) idx.push(sel[i].index); if (!idx.length) throw "Select layers first."; c.layers.precompose(idx, "VK Precomp", true); }
+    else if (name === "shake") for (i = 0; i < sel.length; i++) sel[i].property("Position").expression = "wiggle(12, 25)";
+    else if (name === "flash") { var fl = c.layers.addSolid([1, 0.96, 0.9], "VK Flash", c.width, c.height, c.pixelAspect, c.frameDuration * 6); fl.startTime = c.time; var op = fl.property("Opacity"); op.setValueAtTime(c.time, 100); op.setValueAtTime(c.time + c.frameDuration * 6, 0); }
+    else if (name === "frame") {
+      if (!app.project.file) throw "Save your project first, the frame goes next to it.";
+      var fr = Math.round(c.time / c.frameDuration), pf = new File(app.project.file.path + "/" + c.name.replace(/[\\\/:*?"<>|]/g, "_") + "_f" + fr + ".png");
+      c.saveFrameToPng(c.time, pf); app.endUndoGroup(); return "Saved " + pf.name + " next to your project";
+    }
+    else if (name === "labels") for (i = 1; i <= c.numLayers; i++) {
+      var y = c.layer(i), lab = 9;
+      if (y instanceof TextLayer) lab = 11; else if (y.nullLayer) lab = 1; else if (y.adjustmentLayer) lab = 5;
+      else if (y instanceof CameraLayer || y instanceof LightLayer) lab = 4; else if (y instanceof ShapeLayer) lab = 8;
+      else if (y.source instanceof CompItem) lab = 14; else if (y.hasAudio && !y.hasVideo) lab = 6;
+      y.label = lab;
+    }
+    else if (name === "mblur") {
+      var anyOff = false; for (i = 1; i <= c.numLayers; i++) if (c.layer(i).hasVideo && !c.layer(i).motionBlur) anyOff = true;
+      for (i = 1; i <= c.numLayers; i++) { var mb = c.layer(i); if (mb.hasVideo && !mb.locked) try { mb.motionBlur = anyOff; } catch (x) {} }
+      c.motionBlur = true; app.endUndoGroup(); return "Motion blur " + (anyOff ? "on" : "off") + " for every layer";
+    }
+    else if (name === "cropcomp") {
+      if (!sel.length) throw "Select the layer to crop to.";
+      var s0 = sel[0], rr = s0.sourceRectAtTime(c.time, false), sp = s0.property("Position").value, sa = s0.property("Anchor Point").value, ss = s0.property("Scale").value;
+      var lft = sp[0] + (rr.left - sa[0]) * ss[0] / 100, tp = sp[1] + (rr.top - sa[1]) * ss[1] / 100;
+      var nw = Math.max(4, Math.round(rr.width * Math.abs(ss[0]) / 100)), nh = Math.max(4, Math.round(rr.height * Math.abs(ss[1]) / 100));
+      for (i = 1; i <= c.numLayers; i++) {
+        var q = c.layer(i); if (q.parent || q instanceof CameraLayer || q instanceof LightLayer) continue;
+        var ps = q.property("Position");
+        if (ps.dimensionsSeparated) continue;
+        if (ps.numKeys) for (var kk = 1; kk <= ps.numKeys; kk++) { var v = ps.keyValue(kk); v[0] -= lft; v[1] -= tp; ps.setValueAtKey(kk, v); }
+        else { var pv2 = ps.value; pv2[0] -= lft; pv2[1] -= tp; ps.setValue(pv2); }
+      }
+      c.width = nw; c.height = nh;
+    }
+    else if (name === "exprerr") {
+      var bad = []; for (i = 1; i <= c.numLayers; i++) { c.layer(i).selected = false; if (vk_hasExprErr(c.layer(i))) bad.push(c.layer(i)); }
+      for (i = 0; i < bad.length; i++) bad[i].selected = true;
+      app.endUndoGroup(); return bad.length ? "Selected " + bad.length + " layer(s) with broken expressions" : "No broken expressions in this comp";
+    }
+    else if (name === "fonts") {
+      var seen = {}, list = [];
+      for (i = 1; i <= c.numLayers; i++) if (c.layer(i) instanceof TextLayer) { var fn = c.layer(i).property("Source Text").value.font; if (!seen[fn]) { seen[fn] = 1; list.push(fn); } }
+      app.endUndoGroup(); return list.length ? "CLIP:" + list.join("|") : "No text layers in this comp";
+    }
+    else if (name === "stagger") {
+      if (sel.length < 2) throw "Select 2 or more layers.";
+      var base = sel[0].inPoint; for (i = 1; i < sel.length; i++) sel[i].startTime += (base + i * 2 * c.frameDuration) - sel[i].inPoint;
+    }
+    else if (name === "halfframes") {
+      var fd = c.frameDuration, Ls = sel.length ? sel : []; if (!Ls.length) for (i = 1; i <= c.numLayers; i++) Ls.push(c.layer(i));
+      for (i = 0; i < Ls.length; i++) { var z = Ls[i]; if (z.locked) continue; z.startTime = Math.round(z.startTime / fd) * fd; z.inPoint = Math.round(z.inPoint / fd) * fd; z.outPoint = Math.round(z.outPoint / fd) * fd; }
+    }
+    else if (name === "vertical") {
+      if (!sel.length || !sel[0].source) throw "Select a footage layer.";
+      var src = sel[0].source, vc = app.project.items.addComp(src.name + " 9x16", 1080, 1920, 1, (src.duration > 0 ? src.duration : c.duration), c.frameRate);
+      var vl = vc.layers.add(src), sc2 = Math.max(1080 / src.width, 1920 / src.height) * 100; vl.property("Scale").setValue([sc2, sc2]);
+      vc.openInViewer(); app.endUndoGroup(); return "Made " + vc.name;
+    }
+    else if (name === "ghost") {
+      if (!sel.length) throw "Select a layer.";
+      var g = sel[0];
+      for (i = 4; i >= 1; i--) { var gd = g.duplicate(); gd.name = g.name + " ghost " + i; gd.startTime += i * 2 * c.frameDuration; gd.moveAfter(g);
+        gd.property("Opacity").expression = "value * " + (1 - i * 0.2).toFixed(2) + ";"; gd.label = 0; }
+    }
+    else if (name === "overshoot") {
+      var props = c.selectedProperties, cnt = 0;
+      for (i = 0; i < props.length; i++) if (props[i] instanceof Property && props[i].numKeys > 1 && props[i].canSetExpression) {
+        props[i].expression = 'var amp = .06, freq = 3, decay = 7, n = 0;\nif (numKeys > 0) { n = nearestKey(time).index; if (key(n).time > time) n--; }\nif (n > 0) { var t = time - key(n).time; var v = velocityAtTime(key(n).time - thisComp.frameDuration / 10);\nvalue + v * amp * Math.sin(freq * t * 2 * Math.PI) / Math.exp(decay * t); } else value;'; cnt++; }
+      if (!cnt) throw "Select a property with 2 or more keyframes.";
+      app.endUndoGroup(); return "Overshoot added to " + cnt + " propert" + (cnt > 1 ? "ies" : "y");
+    }
+    else if (name === "fades") {
+      var fc = 0;
+      for (i = 0; i < sel.length; i++) if (sel[i].hasAudio) {
+        var al = sel[i].property("ADBE Audio Group").property("ADBE Audio Levels"), fi = sel[i].inPoint, fo = sel[i].outPoint, fl = Math.min(0.3, (fo - fi) / 3);
+        al.setValueAtTime(fi, [-48, -48]); al.setValueAtTime(fi + fl, [0, 0]); al.setValueAtTime(fo - fl, [0, 0]); al.setValueAtTime(fo, [-48, -48]); fc++; }
+      if (!fc) throw "Select layers with audio.";
+    }
+    else if (name === "shuffle" || name === "reverse") {
+      if (sel.length < 2) throw "Select 2 or more clips.";
+      var ord = sel.slice(0); ord.sort(function (a, z) { return a.inPoint - z.inPoint; });
+      var startAt = ord[0].inPoint;
+      if (name === "reverse") ord.reverse(); else for (i = ord.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), tmp = ord[i]; ord[i] = ord[j]; ord[j] = tmp; }
+      for (i = 0; i < ord.length; i++) { ord[i].startTime += startAt - ord[i].inPoint; startAt = ord[i].outPoint; }
+    }
+    else if (name === "organize") {
+      var map = { Comps: [], Footage: [], Audio: [], Images: [], Solids: [] }, folders = {};
+      for (i = 1; i <= app.project.numItems; i++) {
+        var it = app.project.item(i); if (it instanceof FolderItem || it.parentFolder !== app.project.rootFolder) continue;
+        if (it instanceof CompItem) map.Comps.push(it);
+        else if (it.mainSource instanceof SolidSource) map.Solids.push(it);
+        else if (!it.hasVideo) map.Audio.push(it);
+        else if (it.mainSource.isStill) map.Images.push(it); else map.Footage.push(it);
+      }
+      for (var k in map) if (map[k].length) { folders[k] = app.project.items.addFolder(k); for (i = 0; i < map[k].length; i++) map[k][i].parentFolder = folders[k]; }
+    }
+    else if (name === "unused") { var removed = app.project.removeUnusedFootage(); app.endUndoGroup(); return "Removed " + removed + " unused item(s)"; }
+  } catch (e) { app.endUndoGroup(); return String(e); }
+  app.endUndoGroup();
+  var names = { "null": "Null added", adjust: "Adjustment layer added", center: "Anchors centered", sequence: "Layers sequenced", trim: "Comp trimmed", precomp: "Precomposed", shake: "Shake added", flash: "Flash added", labels: "Labels colored", cropcomp: "Comp cropped", stagger: "Layers staggered", halfframes: "Snapped to frames", organize: "Project organized", ghost: "Ghost trail added", fades: "Audio fades added", shuffle: "Clips shuffled", reverse: "Clip order reversed" };
+  return names[name] || "Done";
+}
+
+function vk_hasExprErr(g) {
+  for (var i = 1; i <= g.numProperties; i++) {
+    var p = g.property(i);
+    if (p.propertyType === PropertyType.PROPERTY) { if (p.canSetExpression && p.expressionEnabled && p.expressionError) return true; }
+    else if (vk_hasExprErr(p)) return true;
+  }
+  return false;
+}
+
+/* ---------- Beat sync (beats live as numbered comp markers on the top ruler) ---------- */
+function vk_isBeat(mv) { try { var p = mv.getParameters(); if (p && p.vk === "beat") return true; } catch (e) {} return /^\d+$/.test(mv.comment); }
+function vk_bp(c) { return c.markerProperty; }
+function vk_beatTimes(c) { var m = vk_bp(c), r = []; for (var k = 1; k <= m.numKeys; k++) if (vk_isBeat(m.keyValue(k))) r.push(m.keyTime(k)); return r; }
+function vk_setBeats(c, times) {
+  var m = vk_bp(c), i;
+  for (i = m.numKeys; i >= 1; i--) if (vk_isBeat(m.keyValue(i))) m.removeKey(i);
+  times.sort(function (a, b) { return a - b; });
+  for (i = 0; i < times.length; i++) { var mv = new MarkerValue(String(i + 1)); try { mv.setParameters({ vk: "beat" }); } catch (e) {} m.setValueAtTime(times[i], mv); }
+  return times.length;
+}
+function vk_decayExpr(body) {
+  return 'var m = thisComp.marker, t = 1e3, n = 0;\nfor (var i = 1; i <= m.numKeys; i++) { var k = m.key(i); if (k.time <= time && /^\\d+$/.test(k.comment)) { t = time - k.time; n = i; } }\n' + body;
+}
+
+function vk_beats(sens, gap) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var L = c.selectedLayers[0]; if (!L || !L.hasAudio) return "Select a layer with audio.";
+  app.beginUndoGroup("VK Find beats");
+  for (var i = 1; i <= c.numLayers; i++) c.layer(i).selected = (c.layer(i) === L);
+  var id = app.findMenuCommandId("Convert Audio to Keyframes"); app.executeCommand(id || 5015);
+  var amp = c.layer(1); if (amp === L || !amp.property("ADBE Effect Parade").numProperties) { app.endUndoGroup(); return "ERR:Couldn't read the audio. Try precomposing it first."; }
+  var sl = amp.property("ADBE Effect Parade").property(3).property(1), n = sl.numKeys, v = [], t = [], mn = 1e9, mx = -1e9;
+  for (i = 1; i <= n; i++) { v.push(sl.keyValue(i)); t.push(sl.keyTime(i)); mn = Math.min(mn, v[i - 1]); mx = Math.max(mx, v[i - 1]); }
+  amp.remove(); L.selected = true;
+  var thr = mn + (mx - mn) * (1 - sens / 100), jump = (mx - mn) * 0.06, last = -1e9, minGap = gap * c.frameDuration, out = [];
+  for (i = 3; i < n - 1; i++) {
+    var low = Math.min(v[i - 1], v[i - 2], v[i - 3]);
+    if (v[i] >= thr && v[i] >= v[i - 1] && v[i] >= v[i + 1] && v[i] - low > jump && t[i] - last >= minGap && t[i] >= L.inPoint && t[i] <= L.outPoint) { out.push(t[i]); last = t[i]; }
+  }
+  vk_setBeats(c, out); app.endUndoGroup();
+  return out.length ? "Found " + out.length + " beats. They're on the top ruler." : "No beats found. Raise the sensitivity.";
+}
+
+function vk_beat(act, a1, a2, a3) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var b = vk_beatTimes(c), sel = c.selectedLayers.slice ? c.selectedLayers.slice(0) : c.selectedLayers, i, fd = c.frameDuration;
+  var noBeats = "No beats yet. Select your audio and press Find beats, or add a BPM grid.";
+  app.beginUndoGroup("VK " + act);
+  try {
+    if (act === "bpmGrid") {
+      var bpm = Number(a1); if (!(bpm > 20 && bpm < 400)) throw "Enter a BPM between 20 and 400.";
+      var step = 60 / bpm, g = []; for (var tt = c.time; tt < c.duration; tt += step) g.push(Math.round(tt / fd) * fd);
+      vk_setBeats(c, g); return "Added " + g.length + " beats at " + bpm + " BPM from the playhead";
+    }
+    if (!b.length) throw noBeats;
+    if (act === "detectBpm") {
+      if (b.length < 4) throw "Need at least 4 beats to guess the BPM.";
+      var d = []; for (i = 1; i < b.length; i++) d.push(b[i] - b[i - 1]); d.sort(function (x, y) { return x - y; });
+      var bp = 60 / d[Math.floor(d.length / 2)]; while (bp < 70) bp *= 2; while (bp > 180) bp /= 2;
+      return "BPM:" + Math.round(bp);
+    }
+    if (act === "thin") { var keep = []; for (i = 0; i < b.length; i += Number(a1)) keep.push(b[i]); vk_setBeats(c, keep); return "Kept every " + a1 + ". beat (" + keep.length + " left)"; }
+    if (act === "nudge") { for (i = 0; i < b.length; i++) b[i] = Math.max(0, b[i] + Number(a1) * fd); vk_setBeats(c, b); return "Beats moved " + (a1 > 0 ? "+" : "") + a1 + " frame"; }
+    if (act === "clearBeats") { vk_setBeats(c, []); return "Beats cleared"; }
+    if (act === "flashBeats") {
+      var f = c.layers.addSolid([1, 0.97, 0.92], "VK Beat Flash", c.width, c.height, c.pixelAspect, c.duration);
+      f.blendingMode = BlendingMode.ADD; f.moveToBeginning(); f.property("Opacity").expression = vk_decayExpr('70 * Math.exp(-t * 14);'); return "Beat flash added on top";
+    }
+    if (!sel.length) throw "Select the clips to use.";
+    sel.sort(function (x, z) { return x.index - z.index; });
+    if (act === "jumpCuts") return vk_jumpCuts(c, sel[0], b, Number(a1), a2, a3);
+    if (act === "cutBeats") {
+      var k = 0; while (k < b.length && b[k] < c.time - 0.001) k++;
+      for (i = 0; i < sel.length && k + 1 < b.length; i++, k++) { var L = sel[i]; L.startTime += b[k] - L.inPoint; L.outPoint = b[k + 1]; }
+      return "Cut " + i + " clip(s) to beats from the playhead";
+    }
+    if (act === "snapBeats") {
+      var near = function (x) { var best = b[0]; for (var j = 1; j < b.length; j++) if (Math.abs(b[j] - x) < Math.abs(best - x)) best = b[j]; return best; };
+      for (i = 0; i < sel.length; i++) { var s1 = near(sel[i].inPoint), s2 = near(sel[i].outPoint); if (s2 > s1) { sel[i].inPoint = s1; sel[i].outPoint = s2; } }
+      return "Cuts snapped to beats";
+    }
+    if (act === "splitBeats") {
+      var L0 = sel[0], cuts = 0;
+      for (i = 0; i < b.length; i++) if (b[i] > L0.inPoint + 0.01 && b[i] < L0.outPoint - 0.01) { var dup = L0.duplicate(); L0.outPoint = b[i]; dup.inPoint = b[i]; L0 = dup; cuts++; }
+      return cuts ? "Split into " + (cuts + 1) + " pieces" : "No beats inside that clip.";
+    }
+    if (act === "freezeBeats") {
+      var fz = 0;
+      for (i = 0; i < sel.length; i++) { if (!sel[i].canSetTimeRemapEnabled) continue; sel[i].timeRemapEnabled = true;
+        sel[i].property("ADBE Time Remapping").expression = vk_decayExpr('var hold = ' + (Number(a1) || 4) + ' * thisComp.frameDuration;\nt < hold ? (time - t) - startTime : time - startTime;'); fz++; }
+      return fz ? "Freeze hits added" : "Select video layers.";
+    }
+    var exprs = {
+      zoomBeats: ["Scale", 'var p = 12 * Math.exp(-t * 9);\nvalue.length > 2 ? value + [p, p, p] : value + [p, p];', "Zoom pulse added"],
+      shakeBeats: ["Position", 'var a = 35 * Math.exp(-t * 7); seedRandom(n * 7 + Math.floor(time / thisComp.frameDuration), true);\nvar o = [random(-a, a), random(-a, a)]; value.length > 2 ? value + [o[0], o[1], 0] : value + o;', "Beat shake added"],
+      spinBeats: ["Rotation", 'var dir = (n % 2) ? 1 : -1;\nvalue + dir * 8 * Math.exp(-t * 10) * Math.cos(t * 30);', "Rotation kick added"],
+      blinkBeats: ["Opacity", 'Math.floor(t / thisComp.frameDuration) < 2 ? 0 : value;', "Blink added"]
+    };
+    if (exprs[act]) { for (i = 0; i < sel.length; i++) { var pr = sel[i].property(exprs[act][0]); if (pr) pr.expression = vk_decayExpr(exprs[act][1]); } return exprs[act][2]; }
+    if (act === "rampBeats") {
+      for (i = 0; i < sel.length; i++) { if (!sel[i].canSetTimeRemapEnabled) continue; sel[i].timeRemapEnabled = true;
+        sel[i].property("ADBE Time Remapping").expression = 'var m = thisComp.marker, extra = 0, boost = 1.6, k = 6;\nfor (var i = 1; i <= m.numKeys; i++) { var tb = m.key(i).time; if (/^\\d+$/.test(m.key(i).comment) && tb <= time && tb >= inPoint) extra += boost * (1 - Math.exp(-(time - tb) * k)) / k; }\nvar d = 1e9; try { d = source.duration - thisComp.frameDuration; } catch (e) {}\nMath.min(time - startTime + extra, d);'; }
+      return "Speed bursts added";
+    }
+    throw "Unknown action";
+  } catch (e) { return "ERR:" + e; }
+  finally { app.endUndoGroup(); }
+}
+
+// Splits a long clip on every beat and jumps further into the footage at each cut.
+function vk_jumpCuts(c, L, b, skip, style, onEnd) {
+  if (!L.source || !(L.source.duration > 0)) throw "Select a video layer (not a still or text).";
+  if (!(skip >= 0)) skip = 1;
+  var D = L.source.duration, st = L.stretch / 100, origStart = L.startTime, seg = [L.inPoint], i;
+  for (i = 0; i < b.length; i++) if (b[i] > L.inPoint + 0.01 && b[i] < L.outPoint - 0.01) seg.push(b[i]);
+  if (seg.length < 2) throw "No beats inside that clip. Make the clip longer or move it under the beats.";
+  seg.push(L.outPoint);
+  var cur = L, off = 0, made = 1, stopped = false;
+  for (i = 1; i < seg.length - 1; i++) {
+    var jump = style === "random" ? skip * (0.4 + Math.random() * 1.2) : style === "grow" ? skip * (1 + i * 0.25) : skip;
+    off += jump;
+    var srcEnd = (seg[i + 1] - (origStart - off)) / st;
+    if (srcEnd > D) {
+      if (onEnd === "stop") { stopped = true; break; }
+      off = origStart - seg[i] + 0; // loop back to the start of the footage
+    }
+    var n = cur.duplicate(); cur.outPoint = seg[i];
+    n.startTime = origStart - off; n.inPoint = seg[i]; n.outPoint = seg[i + 1]; n.name = L.name + " cut " + (++made);
+    cur = n;
+  }
+  if (stopped) cur.outPoint = seg[i];
+  return "Made " + made + " jump cuts" + (stopped ? " (footage ran out, stopped early)" : "");
+}
+
+// Expression prefix, modelled on a reference headbop: on every beat the head SNAPS down in one frame, then eases back up
+// over most of the beat. The body follows a hair later and only a fraction as far. Heads lean to alternating sides.
+// Gives: n (beat number), t (seconds into the beat), len (beat length), d (+1/-1 per beat), k (head hit 1->0), kb (body hit 1->0), sw (slow sway).
+function vk_beatExpr(bpm, strength, side) {
+  return 'var m = thisComp.marker, t = 9, n = 0, len = 60 / ' + bpm + ';\n' +
+    'if (m.numKeys > 0) { n = m.nearestKey(time).index; if (m.key(n).time > time) n--; if (n > 0) { t = time - m.key(n).time; if (n < m.numKeys) len = Math.max(0.1, m.key(n + 1).time - m.key(n).time); } }\n' +
+    'else { n = Math.floor(time / len); t = time - n * len; }\n' +
+    'function hit(x) { if (x < 0) return 0; var u = Math.min(x / (len * 0.92), 1); return Math.pow(1 - u, 1.35) * ' + (strength / 100) + '; }\n' +
+    'var k = hit(t), kb = hit(t - 0.04), d = ' + (side < 0 ? -1 : 1) + ', sw = 0;\n';
+}
+
+// Puts the bop on a head layer (and a body layer if there is one). sway is 0-100.
+function vk_applyBop(h, b, strength, bpm, sway, side) {
+  if (!(sway >= 0)) sway = 50;
+  var beat = vk_beatExpr(bpm, strength, side), sv = sway / 100;
+  var ref = b ? Math.max(h.height, b.height) : h.height * 7;   // roughly the body height
+  var drop = (ref * 0.03).toFixed(1), side = (ref * 0.008 * sv).toFixed(1), slow = (ref * 0.006 * sv).toFixed(1);
+  h.property("Position").expression = beat + 'value + [d * k * ' + side + ' + sw * ' + slow + ', k * ' + drop + ']';
+  h.property("Rotation").expression = beat + 'value + d * k * ' + (3 + 5 * sv).toFixed(1) + ' + sw * ' + (1.5 * sv).toFixed(1);
+  if (b) {
+    b.property("Position").expression = beat + 'value + [0, kb * ' + (ref * 0.006).toFixed(1) + ']';
+    b.property("Rotation").expression = beat + 'value + d * kb * ' + (0.6 * sv).toFixed(2);
+    try { b.property("Scale").expression = ""; } catch (e) {}
+  }
+}
+
+// Finds the head and body: the selected layers if any (head = the one named head, else the first), otherwise layers named Head / Torso / Body.
+function vk_findBopLayers(c) {
+  var sel = c.selectedLayers, i, h = null, b = null, pool = [];
+  if (sel.length > 0) pool = sel;
+  else for (i = 1; i <= c.numLayers; i++) pool.push(c.layer(i));
+  for (i = 0; i < pool.length; i++) {
+    if (!h && /head/i.test(pool[i].name)) h = pool[i];
+    else if (!b && /torso|body|chest/i.test(pool[i].name)) b = pool[i];
+  }
+  if (sel.length > 0) {
+    if (!h) h = sel[0];
+    if (!b) for (i = 0; i < sel.length; i++) if (sel[i] !== h && sel[i].name.indexOf("VK Puppet") !== 0) { b = sel[i]; break; }
+  }
+  return { head: h, body: b };
+}
+
+function vk_bop(strength, bpm, sway, side) {
+  var c = vk_comp(); if (!c) return "ERR:Open a comp first.";
+  var f = vk_findBopLayers(c);
+  if (!f.head) return "ERR:Select your head layer (and your body layer too if you want it to squash), then press again.";
+  app.beginUndoGroup("VK Bop");
+  try { vk_applyBop(f.head, f.body, strength, bpm, sway, side); }
+  catch (e) { return "ERR:" + e; }
+  finally { app.endUndoGroup(); }
+  return "Bopping " + f.head.name + (f.body ? " and " + f.body.name : "") + " to your beats";
+}
+
+// Imports every part into the project panel (folder "VK Puppet"). When place is true it also builds the rigged puppet in the open comp.
+function vk_puppet(json, bop, strength, bpm, place, sway, side) {
+  var d = eval("(" + json + ")"), map = {}, items = {}, i, p, c = vk_comp();
+  if (place && !c) return "ERR:Open a comp first (or turn off 'Also build the rig in my comp').";
+  app.beginUndoGroup("VK Puppet");
+  try {
+    var folder = app.project.items.addFolder("VK Puppet");
+    for (i = 0; i < d.parts.length; i++) {
+      p = d.parts[i];
+      var item = app.project.importFile(new ImportOptions(new File(p.file))); item.parentFolder = folder; items[p.name] = item;
+    }
+    if (!place) return "Imported " + d.parts.length + " parts into the project panel (VK Puppet folder)";
+    var root = c.layers.addNull(); root.name = "VK Puppet control";
+    root.property("Position").setValue([d.w / 2, d.h]);
+    for (i = 0; i < d.parts.length; i++) {
+      p = d.parts[i];
+      var L = c.layers.add(items[p.name]); L.name = p.name;
+      L.property("Anchor Point").setValue(p.joint); L.property("Position").setValue(p.joint);
+      map[p.name] = L;
+    }
+    for (i = 0; i < d.parts.length; i++) { p = d.parts[i]; map[p.name].parent = (p.parent && map[p.parent]) ? map[p.parent] : root; }
+    if (map["Head"]) map["Head"].moveBefore(c.layer(1));
+    var fit = Math.min(c.width / d.w, c.height / d.h) * 85;
+    root.property("Scale").setValue([fit, fit]);
+    root.property("Position").setValue([c.width / 2, c.height * 0.95]);
+    if (bop && map["Head"]) vk_applyBop(map["Head"], map["Body"] || map["Torso"], strength, bpm, sway, side);
+    return "Made a puppet with " + d.parts.length + " layer(s)" + (bop ? ", bopping to your beats" : ". Press Make it bop to add the bop");
+  } catch (e) { return "ERR:" + e; }
+  finally { app.endUndoGroup(); }
+}
+
+
+// Comp facts the headbop builder needs: frame rate, height, work area and the beat markers inside it.
+function vk_bopInfo() {
+  var c = vk_comp(); if (!c) return "ERR:Open a comp first.";
+  var mk = c.markerProperty, a = [], i, t, s0 = c.workAreaStart;
+  for (i = 1; i <= mk.numKeys; i++) { t = mk.keyTime(i); if (t >= s0 - 0.001 && t <= s0 + c.workAreaDuration) a.push((t - s0).toFixed(4)); }
+  return '{"fps":' + c.frameRate + ',"h":' + c.height + ',"start":' + s0 + ',"dur":' + c.workAreaDuration + ',"markers":[' + a.join(",") + ']}';
+}
+
+// Drops the baked headbop picture sequence into the open comp, sized and placed like a normal figure.
+function vk_seq(json) {
+  var d = eval("(" + json + ")"), c = vk_comp(); if (!c) return "ERR:Open a comp first.";
+  app.beginUndoGroup("VK Headbop");
+  try {
+    var io = new ImportOptions(new File(d.seq)); io.sequence = true; io.forceAlphabetical = true;
+    var item = app.project.importFile(io);
+    try { item.mainSource.conformFrameRate = d.fps; } catch (e1) {}
+    var folder = app.project.items.addFolder("VK Puppet"); item.parentFolder = folder;
+    var L = c.layers.add(item); L.name = "Headbop";
+    L.startTime = d.start;
+    if (d.W0) {
+      // Exactly where the character stood in the original picture, at the same size, so it lines up with "Background only"
+      var s0 = Math.max(c.width / d.W0, c.height / d.H0);
+      L.property("Anchor Point").setValue([0, 0]);
+      L.property("Scale").setValue([s0 * d.k * 100, s0 * d.k * 100]);
+      L.property("Position").setValue([c.width / 2 + (d.ox - d.W0 / 2) * s0, c.height / 2 + (d.oy - d.H0 / 2) * s0]);
+    } else {
+      L.property("Anchor Point").setValue([d.w / 2, d.h]);
+      var sc = Math.min(c.height * 0.85 / d.h, c.width * 0.9 / d.w) * 100;
+      L.property("Scale").setValue([sc, sc]);
+      L.property("Position").setValue([c.width / 2, c.height * 0.95]);
+    }
+    return "Headbop ready: " + d.frames + " frames on the beat";
+  } catch (e) { return "ERR:" + e; }
+  finally { app.endUndoGroup(); }
+}
+
+// Adds the filled-in background as the bottom layer, scaled to cover the comp.
+function vk_bg(json) {
+  var d = eval("(" + json + ")"), c = vk_comp(); if (!c) return "ERR:Open a comp first.";
+  app.beginUndoGroup("VK Background");
+  try {
+    var item = app.project.importFile(new ImportOptions(new File(d.file)));
+    var L = c.layers.add(item); L.name = "Background only"; L.moveToEnd();
+    var sc = Math.max(c.width / item.width, c.height / item.height) * 100;
+    L.property("Scale").setValue([sc, sc]);
+    return "Background added without the character";
+  } catch (e) { return "ERR:" + e; }
+  finally { app.endUndoGroup(); }
+}

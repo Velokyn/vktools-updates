@@ -1,0 +1,16 @@
+{
+  "version": "1.9.0",
+  "files": [
+    "app.html",
+    "img/pfp_sepia.jpg",
+    "img/pfp_clean.jpg",
+    "js/CSInterface.js",
+    "js/root.js",
+    "js/main.js",
+    "js/tabs.js",
+    "js/extras.js",
+    "js/save.js",
+    "jsx/host.jsx",
+    "py/puppet.py"
+  ]
+}

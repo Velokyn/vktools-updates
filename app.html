@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>VK Tools</title>
+<style>
+:root{--rgb:233,196,159;--bg:#110b08;--panel:rgba(30,21,16,.86);--line:#3b2b20;--tan:#b8906f;--cream:#f3e5d3;--glow:#e9c49f;--muted:#9a8270;--dim:.75;--blur:6px;--serif:"Trajan Pro 3","Trajan Pro",Cinzel,Georgia,serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--cream);font:12px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;overflow:hidden}
+#wall{position:fixed;inset:-20px;background:center/cover no-repeat;filter:blur(var(--blur));z-index:-2}
+#wall::after{content:"";position:absolute;inset:0;background:var(--bg);opacity:var(--dim)}
+#rail{width:46px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;border-right:1px solid var(--line);background:rgba(13,8,6,.7)}
+#rail .logo{font:600 15px var(--serif);letter-spacing:.12em;color:var(--glow);text-shadow:0 0 10px rgba(var(--rgb),.6);margin-bottom:10px}
+#rail button{width:34px;height:34px;border:0;border-radius:7px;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+#rail button:hover{color:var(--cream);background:rgba(var(--rgb),.08)}
+#rail button.on{color:#1a110b;background:var(--glow)}
+#rail .sp{flex:1}
+svg.i{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{flex:1;overflow-y:auto}
+section{display:none;padding:14px}section.on{display:block}
+h2{font:600 14px var(--serif);letter-spacing:.18em;color:var(--glow);margin:2px 0 12px}
+h3{font-size:12px;margin:16px 0 6px;color:var(--cream)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}
+.btn{background:var(--panel);color:var(--cream);border:1px solid var(--line);border-radius:6px;padding:8px 10px;cursor:pointer;font:inherit;text-align:left}
+.btn:hover{border-color:var(--tan)}.btn.main{background:var(--glow);color:#1a110b;border-color:var(--glow);font-weight:600;text-align:center}
+.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:2px solid var(--glow);outline-offset:1px}
+.btn small{display:block;color:var(--muted);font-size:10.5px;margin-top:2px}
+.row{display:flex;gap:6px;margin-bottom:8px}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+select,input[type=text],input[type=number]{background:#0d0806;color:var(--cream);border:1px solid var(--line);border-radius:4px;padding:6px;font:inherit;width:100%}
+input[type=range]{width:100%;accent-color:var(--glow)}
+label{color:var(--muted);display:block;margin-bottom:3px}
+.stat{color:var(--muted)}
+.set{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.set:last-child{border:0}.set>div:first-child{flex:1}
+.sw{width:34px;height:18px;border-radius:9px;background:#3b2b20;border:0;position:relative;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:.15s}
+.sw.on{background:var(--glow)}.sw.on::after{left:18px;background:#1a110b}
+/* motion */
+.btn,#rail button,.sw,.tile{transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .18s,border-color .18s,color .18s,box-shadow .18s}
+.btn:hover,.tile:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.35),0 0 0 1px rgba(var(--rgb),.12)}
+.btn:active,.tile:active,#rail button:active{transform:scale(.96)}
+.btn.main:hover{box-shadow:0 0 18px rgba(var(--rgb),.35)}
+.ws:hover .chev{transform:translateX(3px);color:var(--glow)}.chev{transition:transform .18s}
+section.on{animation:secIn .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes secIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+section.on .stag>*{animation:secIn .35s cubic-bezier(.2,.8,.2,1) backwards}
+.stag>*:nth-child(2){animation-delay:.04s!important}.stag>*:nth-child(3){animation-delay:.08s!important}.stag>*:nth-child(4){animation-delay:.12s!important}.stag>*:nth-child(5){animation-delay:.16s!important}.stag>*:nth-child(6){animation-delay:.2s!important}
+#rail button.on{box-shadow:0 0 14px rgba(var(--rgb),.35)}
+.ripple{position:absolute;border-radius:50%;background:rgba(var(--rgb),.35);transform:scale(0);animation:rip .5s ease-out;pointer-events:none}
+@keyframes rip{to{transform:scale(3);opacity:0}}
+.btn,.tile{position:relative;overflow:hidden}
+/* home */
+
+.hero{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);margin-bottom:10px;padding:16px 14px 12px;background:radial-gradient(120% 90% at 85% 0%,rgba(var(--rgb),.22),transparent 60%),linear-gradient(160deg,#2a1c14,#130c09)}
+.hero .pat{position:absolute;inset:-10px;font:600 11px var(--serif);letter-spacing:.4em;color:var(--glow);opacity:.06;line-height:1.55;white-space:nowrap;pointer-events:none;animation:drift 40s linear infinite}
+@keyframes drift{to{transform:translateX(-120px)}}
+.hero .top{position:relative;display:flex;justify-content:space-between;align-items:flex-start}
+.hero .clock{font:600 34px var(--serif);letter-spacing:.05em;text-shadow:0 0 18px rgba(var(--rgb),.45);line-height:1}
+.hero .date{color:var(--muted);margin-top:5px}
+.hero .hi{position:relative;font:600 13px var(--serif);letter-spacing:.08em;color:var(--glow);margin-top:12px}
+.hero .tot{text-align:right}.hero .tot b{display:block;font:600 18px var(--serif)}.hero .tot span{color:var(--muted);font-size:10.5px}
+.hours{position:relative;display:flex;align-items:flex-end;gap:2px;height:34px;margin-top:12px}
+.hours div{flex:1;background:rgba(var(--rgb),.22);border-radius:2px 2px 0 0;min-height:2px;transition:height .5s cubic-bezier(.2,.8,.2,1)}
+.hours div.now{background:var(--glow);box-shadow:0 0 8px rgba(var(--rgb),.6)}
+.hlab{position:relative;display:flex;justify-content:space-between;color:var(--muted);font-size:9.5px;margin-top:3px}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-bottom:14px}
+.strip .tile{padding:9px 10px;border:0;border-right:1px solid var(--line);min-width:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:0}.strip .tile:last-child{border:0}.strip .tile:hover{background:rgba(var(--rgb),.06);box-shadow:none}
+.strip b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip span{color:var(--muted);font-size:10.5px}
+.ws{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:6px;padding:10px}
+.ws .ic{width:32px;height:32px;border-radius:7px;background:rgba(var(--rgb),.1);color:var(--glow);display:grid;place-items:center;flex:none}
+.ws div{flex:1}.ws b{display:block}.ws small{color:var(--muted)}
+.qa{display:flex;align-items:center;gap:8px;justify-content:center;padding:11px 6px}
+/* other */
+#curve{width:100%;aspect-ratio:1;background:#0d0806;border:1px solid var(--line);border-radius:8px;touch-action:none}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:8px}
+.days button{font:inherit;cursor:pointer;transition:transform .15s,border-color .15s}.days button:hover{transform:translateY(-1px);border-color:var(--glow)}.days button.sel{outline:2px solid var(--glow)}
+.days div,.days button{background:#0d0806;border:1px solid var(--line);border-radius:3px;padding:3px;text-align:center;font-size:10px;color:var(--muted)}
+.days .has{border-color:var(--tan);color:var(--cream)}.days .today{background:var(--glow);color:#1a110b}
+.bar{height:4px;background:#0d0806;border-radius:2px;margin:8px 0}.bar div{height:4px;width:0;background:var(--glow);border-radius:2px;transition:width .4s}
+#toast{position:fixed;left:56px;right:10px;bottom:10px;background:var(--glow);color:#1a110b;border-radius:7px;padding:9px 12px;font-weight:600;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+#toast.show{opacity:1;transform:none}#toast.err{background:#d9826b}
+/* v1.5 motion */
+#dust{position:fixed;inset:0;z-index:-1;pointer-events:none}
+.btn:not(.main):hover,.card:hover{background-image:radial-gradient(130px circle at var(--mx,-200px) var(--my,-200px),rgba(var(--rgb),.14),transparent 70%)}
+html.away body{pointer-events:none}
+#puppet .pt{margin:0 0 10px}#puppet .wide{width:100%;margin-top:10px}#puppet .card .grid{margin-top:8px}#puppet .set{margin:10px 0 2px}
+.more{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.more summary{cursor:pointer;color:var(--muted);font-size:11.5px;list-style:none}.more summary::-webkit-details-marker{display:none}.more summary::before{content:"+ ";color:var(--tan)}.more[open] summary::before{content:"- "}.more label{margin-top:8px}
+#pupDrop{height:130px}#pupDrop img{max-height:110px}
+.hero{background:radial-gradient(160px circle at var(--mx,-200px) var(--my,-200px),rgba(var(--rgb),.2),transparent 70%),linear-gradient(160deg,#2a1c14,#130c09)}
+.btn.main{background:linear-gradient(110deg,var(--glow) 40%,#fff3e2 50%,var(--glow) 60%) 100% 0/260% 100%}
+.btn.main:hover{animation:sheen .8s ease}@keyframes sheen{from{background-position:100% 0}to{background-position:0 0}}
+h2{background:linear-gradient(90deg,var(--glow),#fff6ea,var(--tan),var(--glow)) 0/300% 100%;-webkit-background-clip:text;color:transparent}
+section.on h2{animation:sheen 1.4s ease}
+#rail{position:relative}#rail button{position:relative;z-index:1;flex:none}#rail button.on{background:none;box-shadow:none}
+#ind{position:absolute;top:0;left:6px;width:34px;height:34px;border-radius:9px;background:var(--glow);box-shadow:0 0 16px rgba(var(--rgb),.5);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+#pupDrop{width:100%;height:170px;display:grid;place-items:center;text-align:center;border:1px dashed var(--tan);margin-bottom:8px}
+#pupDrop img{display:none;max-height:150px;max-width:100%}#pupDrop.has img{display:block;animation:bop .6s ease-in-out infinite}#pupDrop.has span{display:none}
+@keyframes bop{50%{transform:translateY(5px) rotate(2deg)}}
+.busy #pupDrop{position:relative;overflow:hidden}.busy #pupDrop::after{content:"";position:absolute;left:0;right:0;height:2px;background:var(--glow);box-shadow:0 0 18px 6px rgba(var(--rgb),.6);animation:scan 1.6s ease-in-out infinite alternate}
+@keyframes scan{from{top:0}to{top:100%}}
+/* tabs */
+section{padding:0 14px 56px}
+.head{position:sticky;top:0;z-index:5;margin:0 -14px 14px;padding:14px 14px 10px;background:rgba(17,11,8,.94);border-bottom:1px solid var(--line)}
+.head h2{margin:0}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;margin-top:10px;padding:3px;background:#0d0806;border-radius:9px}
+.tabs button{flex:1 1 auto;border:0;border-radius:7px;padding:6px 8px;background:none;color:var(--muted);font:600 11.5px "Segoe UI",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.tabs button:hover{color:var(--cream)}
+.tabs button[aria-selected=true]{background:var(--glow);color:#1a110b}
+.pane{display:none}.pane.on{display:block}
+.pane>h3:first-child{margin-top:0}
+.pane .grid{gap:8px}.pane .grid>.btn{min-height:52px}
+.card{padding:14px}
+/* no visible scrollbars, scrolling still works */
+::-webkit-scrollbar{width:0;height:0;display:none}
+#home{padding-top:12px}
+#findOpen{width:100%;margin-bottom:10px;color:var(--muted)}
+#wsList{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+#wsList .ws{margin:0;padding:8px;gap:8px}#wsList small,#wsList .chev{display:none}
+#find{position:fixed;inset:0;z-index:20;display:none;background:rgba(10,6,4,.92);padding:12px 12px 12px 58px}
+#find.show{display:block}
+#find .inner{display:flex;flex-direction:column;height:100%}
+#findOut{overflow-y:auto;color:var(--muted)}
+#findOut .btn{display:block;width:100%;margin-bottom:5px}
+#findOut .btn.sel{border-color:var(--glow)}
+.found{outline:2px solid var(--glow);outline-offset:2px;box-shadow:0 0 18px rgba(var(--rgb),.6)}
+/* polish and motion */
+.card,.strip,.hero{border-radius:14px}.card{box-shadow:0 8px 24px rgba(0,0,0,.22);border-color:rgba(var(--rgb),.1)}
+.btn{border-radius:10px;border-color:rgba(var(--rgb),.14)}
+select,input[type=text],input[type=number],textarea{border-radius:8px;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--glow);box-shadow:0 0 0 3px rgba(var(--rgb),.18)}
+input[type=range]{-webkit-appearance:none;height:5px;border-radius:3px;background:#3b2b20;margin:9px 0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--glow);transition:transform .15s}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.35)}
+textarea{width:100%;min-height:64px;resize:vertical;background:var(--panel);color:var(--cream);border:1px solid var(--line);padding:8px;font:inherit}
+.preset{position:relative}.preset>.btn{width:100%;display:flex;align-items:center;gap:8px;padding-right:22px}
+.preset svg{width:26px;height:40px;flex:none;fill:none;stroke:var(--glow);stroke-width:3}
+.preset .del{position:absolute;top:4px;right:4px;z-index:1;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer}
+.preset .del.sure{background:#d9826b;color:#1a110b}
+section.on{animation:slideIn .36s cubic-bezier(.2,.9,.25,1)}
+.pane.on>*{animation:rise .34s cubic-bezier(.2,.9,.25,1) backwards}.pane.on>*:nth-child(2){animation-delay:.05s}.pane.on>*:nth-child(3){animation-delay:.1s}
+.preset,#wsList>*{animation:rise .35s backwards}
+.tabs button[aria-selected=true]{animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
+#find.show{animation:fade .2s}#find.show .inner{animation:drop .32s cubic-bezier(.2,.9,.25,1)}
+details[open]>*:not(summary){animation:rise .3s backwards}
+#toast{transition:.35s cubic-bezier(.3,1.5,.5,1);transform:translateY(30px) scale(.95)}
+#splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--bg);font:600 44px var(--serif);letter-spacing:.2em;color:var(--glow);pointer-events:none;animation:splash 1s ease forwards}
+@keyframes splash{0%{opacity:1}60%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes slideIn{from{opacity:0;transform:translateX(22px)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes drop{from{transform:translateY(-24px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.88)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}#splash{display:none}}
+</style></head>
+<body>
+<div id="wall"></div><canvas id="dust"></canvas>
+<nav id="rail"><div class="logo">VK</div></nav>
+<main>
+<section id="home" class="on">
+  <button class="btn" id="findOpen">Search tools and settings</button>
+  <div class="hero"><div class="pat" id="pat"></div>
+    <div class="top"><div><div class="clock" id="clock">00:00</div><div class="date" id="date"></div></div><div class="tot"><b id="hTot">0m</b><span>edited today</span></div></div>
+    <div class="hi" id="greet">Ready to edit.</div>
+    <div class="hours" id="hours"></div><div class="hlab"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>Now</span></div>
+  </div>
+  <div class="strip"><button class="tile" data-go="session"><span>Session</span><b id="hToday">0m</b></button><button class="tile" data-go="tools"><span>Comp</span><b id="hComp">None open</b></button><button class="tile" data-go="settings"><span>AI tools</span><b id="hAI">Checking</b></button></div>
+  <h3>Workspaces</h3>
+  <div id="wsList" class="stag"></div>
+  <h3>Notes</h3>
+  <textarea id="notes" placeholder="Ideas, song names, timestamps. Saves as you type." aria-label="Notes"></textarea>
+  <h3>Quick actions</h3>
+  <div class="grid stag" id="qaList"></div>
+</section>
+
+<section id="session">
+  <h2>Session</h2>
+  <div class="pane" data-tab="Overview">
+<div class="card"><label>Today</label><div class="clock" style="font:600 30px var(--serif)" id="today">00:00:00</div></div>
+  <div class="grid" style="margin-bottom:10px"><div class="card" style="margin:0"><label>This month</label><b id="month">0m</b></div><div class="card" style="margin:0"><label>This year</label><b id="year">0m</b></div></div>
+  </div>
+<div class="pane" data-tab="Calendar">
+<div class="card"><div class="row" style="align-items:center;margin:0"><button class="btn" style="flex:0 0 32px;text-align:center" id="calPrev" aria-label="Previous month">‹</button><b id="calTitle" style="text-align:center"></b><button class="btn" style="flex:0 0 32px;text-align:center" id="calNext" aria-label="Next month">›</button></div>
+    <div class="days" id="days"></div></div>
+  <div class="card" id="dayCard"><label id="dayTitle">Pick a day</label><div style="font:600 22px var(--serif)" id="dayTime">0m</div><div class="hours" id="dayHours" style="height:40px"></div><div class="hlab"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></div>
+</div>
+</section>
+
+<section id="flow">
+  <h2>Flow graph</h2>
+  <canvas id="curve" width="600" height="600"></canvas>
+  <div class="row" style="margin-top:8px"><input type="text" id="bez" value="0.42, 0.00, 1.00, 1.00"><button class="btn" style="flex:0 0 auto" id="copyBez">Copy</button></div>
+  <div class="row"><input type="text" id="presetName" placeholder="Preset name" aria-label="Preset name" maxlength="30"><button class="btn" style="flex:0 0 auto" id="savePreset">Save preset</button></div>
+  <div class="grid" id="presets"></div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="restorePresets">Restore built-ins</button><button class="btn main" id="applyEase">Apply to keys</button></div>
+  <div class="stat">Select 2 or more keyframes on a property, then apply.</div>
+</section>
+
+<section id="subs">
+  <h2>Auto subtitles</h2>
+  <div class="card">
+    <div class="row"><div><label>Model</label><select id="wModel"><option>tiny</option><option>base</option><option selected>small</option><option>medium</option><option>large-v3</option></select></div>
+    <div><label>Language</label><select id="wLang"><option value="">Auto</option><option>en</option><option>pt</option><option>es</option><option>fr</option></select></div></div>
+    <div class="row"><div><label>Words per caption</label><select id="wWords"><option>1</option><option selected>3</option><option>5</option><option value="0">Full lines</option></select></div>
+    <div><label>Font size</label><input type="number" id="wSize" value="80"></div></div>
+    <button class="btn main" style="width:100%" id="runSubs">Make subtitles from selected layer</button>
+  </div>
+  <div class="stat">Runs Whisper on your computer. Nothing gets uploaded.</div>
+</section>
+
+<section id="audio">
+  <h2>AI audio split</h2>
+  <div class="card">
+    <label>Keep</label>
+    <div class="row"><select id="dMode"><option value="both">Vocals + instrumental</option><option value="vocals">Vocals only</option><option value="no_vocals">Instrumental only</option></select></div>
+    <button class="btn main" style="width:100%" id="runDemucs">Split selected layer</button>
+  </div>
+  <div class="stat">Runs Demucs on your computer. The tracks get imported and added to your comp.</div>
+</section>
+
+<section id="beat">
+  <h2>Beat sync</h2>
+  <div class="pane" data-tab="Find">
+<div class="card">
+    <label>Sensitivity <span id="sensV">60</span></label><input type="range" id="sens" min="10" max="95" value="60">
+    <div class="row" style="margin-top:8px"><div><label>Min gap (frames)</label><input type="number" id="gap" value="6"></div><div><label>BPM</label><input type="number" id="bpm" placeholder="e.g. 140"></div></div>
+    <button class="btn main" style="width:100%" data-act="beats">Find beats on selected audio</button>
+    <div class="row" style="margin:6px 0 0"><button class="btn" data-act="bpmGrid">Add BPM grid</button><button class="btn" data-act="detectBpm">Detect BPM</button></div>
+  </div>
+  <div class="stat" style="margin-bottom:10px">Beats show up as numbered markers on the top ruler, so every layer can use them.</div>
+
+  </div>
+<div class="pane" data-tab="Cuts">
+<h3>Beat jump cuts</h3>
+  <div class="card">
+    <div class="stat" style="margin-bottom:8px">Select one long clip under the beats. It gets cut on every beat, and each cut jumps further into the footage.</div>
+    <label>Jump forward each beat: <b id="skipV">2.0s</b></label><input type="range" id="skip" min="0.2" max="10" step="0.1" value="2">
+    <div class="row" style="margin-top:8px"><div><label>Jump style</label><select id="jStyle"><option value="same">Same every beat</option><option value="random">Random</option><option value="grow">Speeds up</option></select></div>
+    <div><label>If footage runs out</label><select id="jEnd"><option value="loop">Loop back</option><option value="stop">Stop there</option></select></div></div>
+    <button class="btn main" style="width:100%" data-act="jumpCuts">Jump cut selected clip</button>
+  </div>
+
+  <h3>Cut</h3>
+  <div class="grid">
+    <button class="btn" data-act="cutBeats">Cut to beats<small>Clips play one per beat</small></button>
+    <button class="btn" data-act="splitBeats">Split at every beat<small>Cuts the clip on each hit</small></button>
+    <button class="btn" data-act="snapBeats">Snap cuts to beats<small>Moves cuts to nearest beat</small></button>
+    <button class="btn" data-act="freezeBeats">Freeze hits<small>Holds 4 frames on each beat</small></button>
+  </div>
+  </div>
+<div class="pane" data-tab="Effects">
+
+  <div class="grid">
+    <button class="btn" data-act="zoomBeats">Zoom pulse<small>Scale punches on each beat</small></button>
+    <button class="btn" data-act="shakeBeats">Beat shake<small>Shake that fades after a hit</small></button>
+    <button class="btn" data-act="spinBeats">Rotation kick<small>Tilts left, right, left</small></button>
+    <button class="btn" data-act="rampBeats">Speed burst<small>Clip speeds up on each hit</small></button>
+    <button class="btn" data-act="blinkBeats">Blink<small>2 black frames on each hit</small></button>
+    <button class="btn" data-act="flashBeats">Beat flash<small>Flash layer on top</small></button>
+  </div>
+  </div>
+<div class="pane" data-tab="Markers">
+
+  <div class="grid">
+    <button class="btn" data-act="thin" data-a="2">Keep every 2nd<small>Half as many hits</small></button>
+    <button class="btn" data-act="thin" data-a="4">Keep every 4th<small>Only the big hits</small></button>
+    <button class="btn" data-act="nudge" data-a="-1">Nudge −1 frame<small>Hits land a bit earlier</small></button>
+    <button class="btn" data-act="nudge" data-a="1">Nudge +1 frame<small>Hits land a bit later</small></button>
+  </div>
+  <button class="btn" style="width:100%;margin-top:6px;text-align:center" data-act="clearBeats">Clear all beats</button>
+</div>
+</section>
+
+<section id="puppet">
+  <h2>AI puppet</h2>
+  <button class="btn" id="pupDrop"><span>Choose a character picture<small>or select an image layer in your comp</small></span><img id="pupPrev" alt="Chosen character"></button>
+  <button class="btn" id="pupPick" style="display:none"></button>
+  <div class="pane" data-tab="Headbop">
+<div class="card">
+    
+    <label>Bop strength <b id="pupStrV">100%</b></label><input type="range" id="pupStr" min="20" max="200" value="100">
+    <div class="set"><div>Bop hands too</div><button class="sw" id="pupHands"></button></div>
+    <button class="btn main wide" data-pup="headbop">Make headbop</button>
+    <button class="btn wide" data-pup="background">Background only<small>Removes the main character</small></button>
+    <details class="more"><summary>More settings</summary>
+      <label>Shoulders follow <b id="pupShV">50%</b></label><input type="range" id="pupSh" min="0" max="100" value="50">
+      <label>Lean side</label><select id="pupSide"><option value="1">Right</option><option value="-1">Left</option></select>
+      <label>Style</label><select id="pupStyle"><option value="smooth">Smooth</option><option value="hard">Hard hit</option></select>
+      <label>Lean <b id="pupSwayV">50%</b></label><input type="range" id="pupSway" min="0" max="100" value="50">
+      <label>Neck line <b id="pupNeckV">Auto</b></label><input type="range" id="pupNeck" min="0" max="75" value="0">
+    </details>
+  </div>
+  </div>
+<div class="pane" data-tab="Body parts">
+<div class="card">
+    
+    <div class="grid"><button class="btn" data-pup="parts">Split parts<small>Head, arms, hands, legs</small></button><button class="btn" id="pupBop">Bop the rig<small>Only for split parts</small></button></div>
+    <div class="set"><div>Build the rig in my comp</div><button class="sw on" id="pupPlace"></button></div>
+    <div class="grid"><button class="btn" id="pupFolder">Open folder<small>PNGs and joints</small></button><button class="btn" data-pup="cutout">AI cutout<small>Removes background</small></button></div>
+  </div>
+  </div>
+<p class="stat">Bops on your beat markers, or the Beat sync BPM (120 if empty). Parts also land in the project panel under VK Puppet.</p>
+</section>
+
+<section id="tools">
+  <h2>Quick tools</h2>
+  <div class="pane" data-tab="Basics">
+<div class="grid">
+    <button class="btn" data-tool="null">Null for selected</button><button class="btn" data-tool="adjust">Adjustment layer</button>
+    <button class="btn" data-tool="center">Center anchor</button><button class="btn" data-tool="sequence">Sequence layers</button>
+    <button class="btn" data-tool="trim">Trim comp to work area</button><button class="btn" data-tool="precomp">Precompose</button>
+    <button class="btn" data-tool="shake">Add shake</button><button class="btn" data-tool="flash">Flash transition</button>
+  </div>
+  </div>
+<div class="pane" data-tab="Editing">
+
+  <div class="grid">
+    <button class="btn" data-tool="frame">Save frame as PNG<small>Next to your project file</small></button>
+    <button class="btn" data-tool="labels">Color by layer type<small>Text, audio, nulls, precomps</small></button>
+    <button class="btn" data-tool="mblur">Motion blur everywhere<small>Turns it on or off for all</small></button>
+    <button class="btn" data-tool="cropcomp">Crop comp to layer<small>Fit comp to the selection</small></button>
+    <button class="btn" data-tool="exprerr">Find broken expressions<small>Selects the layers</small></button>
+    <button class="btn" data-tool="fonts">List fonts used<small>Copies them to your clipboard</small></button>
+    <button class="btn" data-tool="stagger">Stagger layers<small>Each one 2 frames later</small></button>
+    <button class="btn" data-tool="halfframes">Fix half frames<small>Snaps layer edges to frames</small></button>
+  </div>
+  </div>
+<div class="pane" data-tab="Effects">
+
+  <div class="grid">
+    <button class="btn" data-tool="vertical">Make 9:16 comp<small>Fills a TikTok-size comp</small></button>
+    <button class="btn" data-tool="ghost">Ghost trail<small>4 fading copies behind the layer</small></button>
+    <button class="btn" data-tool="overshoot">Overshoot bounce<small>On the selected keyed properties</small></button>
+    <button class="btn" data-tool="fades">Audio fades<small>Quick fade in and out</small></button>
+    <button class="btn" data-tool="shuffle">Shuffle clips<small>Random order, same spot</small></button>
+    <button class="btn" data-tool="reverse">Reverse clip order<small>Last clip plays first</small></button>
+  </div>
+  </div>
+<div class="pane" data-tab="Project">
+
+  <div class="grid"><button class="btn" data-tool="organize">Organize project</button><button class="btn" data-tool="unused">Delete unused footage</button></div>
+</div>
+</section>
+
+<section id="settings">
+  <h2>Settings</h2>
+  <div class="pane" data-tab="Look">
+  <div class="card"><div class="set"><div>Click sounds</div><button class="sw" id="sndSw" aria-label="Click sounds"></button></div><div class="set"><div>Volume<input type="range" id="sndVol" min="10" max="100"></div></div><div class="set"><div>Accent colour</div><select id="sAccent" style="width:110px"><option value="">Cream</option><option value="rose">Rose</option><option value="sage">Sage</option><option value="sky">Sky</option></select></div></div>
+
+  <div class="card">
+    <div class="set"><div>Background</div><select id="sWall" style="width:140px"><option value="none">None</option><option value="clean">PFP</option><option value="sepia">PFP sepia</option><option value="custom">Custom image</option></select></div>
+    <div class="set" id="customRow"><div>Custom image<div class="stat" id="customPath">None chosen</div></div><button class="btn" id="pickWall">Choose</button></div>
+    <div class="set"><div>Darkness<input type="range" id="sDim" min="30" max="95"></div></div>
+    <div class="set"><div>Blur<input type="range" id="sBlur" min="0" max="20"></div></div>
+  </div>
+  </div>
+<div class="pane" data-tab="Time">
+
+  <div class="card">
+    <div class="set"><div>24-hour clock</div><button class="sw" data-s="h24"></button></div>
+    <div class="set"><div>Show seconds on Home</div><button class="sw" data-s="secs"></button></div>
+    <div class="set"><div>Pause tracking when idle</div><select id="sIdle" style="width:110px"><option value="5">After 5 min</option><option value="10">After 10 min</option><option value="30">After 30 min</option><option value="0">Never</option></select></div>
+    <div class="set"><div>Reset time<div class="stat">Can't be undone</div></div><button class="btn" id="resetToday">Today</button><button class="btn" id="resetAll">All</button></div>
+  </div>
+  </div>
+<div class="pane" data-tab="Discord">
+
+  <div class="card">
+    <div class="set"><div>Show status<div class="stat" id="rpcState">Off</div></div><button class="sw" id="rpcSw"></button></div>
+    <div class="set"><div>Turn on when VK Tools opens</div><button class="sw" data-s="rpcAuto"></button></div>
+    <div class="set"><div>Show comp name</div><button class="sw" data-s="rpcComp"></button></div>
+    <div class="set"><div style="flex:1"><label>Status line</label><input type="text" id="rpcText"></div></div>
+      </div>
+  </div>
+<div class="pane" data-tab="AI">
+<h3>AI tools</h3>
+  <div class="card">
+    <div id="aiStatus" class="stat">Checking...</div>
+    <div class="bar"><div id="aiBar"></div></div>
+    <button class="btn main" style="width:100%" id="aiBtn">Install AI tools</button>
+  </div>
+  <h3>Remove character</h3>
+  <div class="card">
+    <div class="set"><div>Fill quality<div class="stat">Used by Background only in AI puppet. Everything runs on this computer.</div></div><select id="sBgEng" style="width:150px"><option value="best">Best (slower)</option><option value="fast">Fast</option></select></div>
+    <div class="stat" style="margin-top:6px">Best adds a second AI pass that redraws the gap with real detail. The first time it downloads about 2 GB. With an NVIDIA card it takes seconds, on a normal CPU a few minutes.</div>
+  </div>
+</div>
+</section>
+</main>
+<div id="splash">VK</div>
+<div id="toast"></div>
+<div id="find"><div class="inner"><div class="row"><input type="text" id="findQ" placeholder="Search, for example shake" aria-label="Search"><button class="btn" id="findClose" style="flex:0 0 auto">Close</button></div><div id="findOut"></div></div></div>
+<script src="js/CSInterface.js"></script>
+<script src="js/root.js"></script>
+<script src="js/main.js"></script>
+<script src="js/tabs.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/save.js"></script>
+</body></html>
