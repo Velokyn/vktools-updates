@@ -108,7 +108,7 @@ footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-s
 <canvas id="bg" aria-hidden="true"></canvas><div id="bar"></div><div id="spot"></div>
 <header><div class="wrap">
 <a class="logo" href="#top">VK TOOLS</a>
-<nav><a href="#tools">Tools</a><a href="#install">Install</a><a href="#changelog">What’s new</a><a href="#faq">FAQ</a></nav>
+<nav><a href="#tools">Tools</a><a href="#premium">Premium</a><a href="#install">Install</a><a href="#changelog">What’s new</a><a href="#faq">FAQ</a></nav>
 </div></header>
 
 <main id="top">
@@ -143,6 +143,13 @@ footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-s
 <div class="tiles"><div class="tile"><h3>Auto subtitles</h3><p>Transcribes locally with Whisper, then copies the style of any text layer in your project, including font, colors, effects and animation. Add your own glow preset to every caption.</p><div class="kar" id="kar" aria-hidden="true"></div></div><div class="tile"><h3>AI puppet</h3><p>Headbop, hand bop, cutouts and background-only fills. Three cutout models vote on every pixel so sleeves and fingers stay intact. Everything runs on your machine.</p></div><div class="tile"><h3>Motion presets</h3><p>Wiggle, float, pendulum and bounce expressions with sliders, plus text animations by letter, word or line, and one-click key easing.</p></div><div class="tile"><h3>Beat sync</h3><p>Marks every beat in a track and lines your cuts up with it.</p></div><div class="tile"><h3>Audio</h3><p>Split clips, cut dead air out of talking footage, and clean up noise, rumble and loudness.</p></div><div class="tile"><h3>Export and safe zone</h3><p>Reformat a comp to 9:16, 4:5, 1:1 or 16:9, send it to Media Encoder or the render queue, and check your framing against a phone-app overlay.</p></div></div>
 </div></section>
 
+<section id="premium"><div class="wrap">
+<h2>Premium credits</h2>
+<p class="muted">Free: 300 credits to start, 25 more each day and one headbop a day. Subtitles use 1 credit per second of processing. Extra headbops cost 20. Paid plans add their monthly credits in place of the daily 25.</p>
+<div class="tiles"><div class="tile"><h3>Starter</h3><p>$4.99 USD a month<br>200 credits every month</p><p><a class="btn buy" data-link="" href="#premium">Get Starter</a></p></div><div class="tile"><h3>Pro</h3><p>$9.99 USD a month<br>500 credits every month</p><p><a class="btn buy" data-link="" href="#premium">Get Pro</a></p></div><div class="tile"><h3>Studio</h3><p>$19.99 USD a month<br>1,200 credits every month</p><p><a class="btn buy" data-link="" href="#premium">Get Studio</a></p></div></div>
+<p class="muted" id="buynote">To buy, click the credits button inside VK Tools. It brings you here with your account linked.</p>
+</div></section>
+
 <section id="install"><div class="wrap">
 <h2>Install in a minute</h2>
 <p class="muted">Works on Windows and Mac with After Effects 2019 (16.0) or newer.</p>
@@ -168,7 +175,7 @@ footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-s
 <section id="faq"><div class="wrap">
 <h2>Questions</h2>
 <details><summary>Does it update itself?</summary><p>Yes. When you open the panel it checks for a newer version and installs it. You only download the file once.</p></details>
-<details><summary>Does anything leave my computer?</summary><p>The AI tools (Whisper, cutout models, Demucs) run locally. The panel only connects to check for updates and to download its tools on first launch.</p></details>
+<details><summary>Does anything leave my computer?</summary><p>The AI tools (Whisper, cutout models, Demucs) run locally. Your media stays on your computer. The panel connects to check for updates, download its tools and keep track of your credits.</p></details>
 <details><summary>What is the 2 GB download?</summary><p>A private Python install, Whisper, Demucs and FFmpeg, stored in your user folder (%APPDATA%\VKTools on Windows, Application Support on Mac). Nothing is installed system-wide.</p></details>
 <details><summary>The panel doesn’t show up.</summary><p>Restart After Effects after installing, then look under Window, Extensions. If it still isn’t there, reinstall with a ZXP installer and ask in the Discord below.</p></details>
 <details><summary>How do I find my version?</summary><p>Open the panel’s search with the magnifier or the / key and type “version”.</p></details>
@@ -183,6 +190,13 @@ footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-s
 
 <footer>VK Tools by Velokyn <span id="v2"></span></footer>
 
+<script>
+(function(){var k=new URLSearchParams(location.search).get('key');
+document.querySelectorAll('.buy').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var n=document.getElementById('buynote');
+if(!/^[a-f0-9]{40}$/.test(k||''))n.textContent='Open VK Tools and click the credits button first, so the purchase goes to your account.';
+else if(!a.dataset.link)n.textContent='Payments open soon.';
+else location.href=a.dataset.link+'?client_reference_id='+k})})})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
 <script>
 fetch('version.json?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (d) {
