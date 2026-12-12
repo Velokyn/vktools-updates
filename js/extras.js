@@ -39,6 +39,11 @@
   range.onchange = () => { vol = +range.value; try { localStorage.setItem('vk_vol', vol); } catch (e) {} note(659, .2, .09); };
 
   /* ----- search ----- */
+  let VER = '';
+  try {
+    const dir = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/[^\/]*$/, '');
+    VER = JSON.parse(require('fs').readFileSync(require('path').join(dir, 'version.json'), 'utf8')).version || '';
+  } catch (e) {}
   const box = document.getElementById('find'), q = document.getElementById('findQ'), out = document.getElementById('findOut');
   const items = () => {
     const list = [];
@@ -54,6 +59,7 @@
         list.push({ name, more: small ? small.textContent : '', where: page + (pane ? ', ' + pane.dataset.tab : ''), sec: sec.id, tab: pane && pane.dataset.tab, el });
       });
     });
+    if (VER) list.push({ name: 'VK Tools version ' + VER, more: 'version about update installed build', where: 'Installed', sec: 'home', ver: true });
     return list;
   };
   let hits = [], sel = 0;
@@ -69,7 +75,7 @@
   function render() {
     const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
     hits = items().filter(x => words.every(w => (x.name + ' ' + (x.more || '') + ' ' + x.where).toLowerCase().includes(w)))
-      .filter(x => words.length || !x.el).slice(0, 40);
+      .filter(x => words.length || (!x.el && !x.ver)).slice(0, 40);
     sel = 0; out.textContent = '';
     hits.forEach(x => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = x.name;

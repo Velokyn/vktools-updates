@@ -13,18 +13,41 @@
     key = crypto.createHash('sha1').update([os.hostname(), os.userInfo().username, mac].join('|')).digest('hex');
     try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, key); } catch (e) {}
   }
-  const badge = document.createElement('button');
-  badge.className = 'btn';
-  badge.style.cssText = 'position:fixed;right:10px;bottom:10px;width:auto;z-index:20';
-  badge.textContent = 'Credits';
-  badge.onclick = () => window.cep.util.openURLInDefaultBrowser('https://velokyn.com/?key=' + key + '#premium');
-  document.body.appendChild(badge);
+  const buy = () => window.cep.util.openURLInDefaultBrowser('https://velokyn.com/?key=' + key + '#premium');
+  const coin = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.5 4.5-3.5 4.5L8.5 12z"/></svg>';
+  const style = document.createElement('style');
+  style.textContent = '.wallet{display:flex;align-items:center;gap:11px;margin-bottom:10px;padding:11px 12px;border:1px solid rgba(var(--rgb),.3);border-radius:14px;background:linear-gradient(110deg,rgba(var(--rgb),.16),rgba(var(--rgb),.04))}'
+    + '.wallet>svg{width:30px;height:30px;flex:none;color:var(--glow);stroke-width:1.4}.wallet>div{flex:1;min-width:0}'
+    + '.wallet b{display:block;font:600 19px var(--serif);line-height:1.15}.wallet small{display:block;color:var(--muted);font-size:10.5px}'
+    + '.wallet .btn{flex:none;padding:8px 14px}'
+    + '.head{position:sticky}.pill.btn{position:absolute;top:9px;right:14px;display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;font-size:11px}'
+    + '.pill svg.i{width:13px;height:13px;color:var(--glow)}';
+  document.head.appendChild(style);
+  const wallet = document.createElement('div');
+  wallet.className = 'wallet';
+  wallet.innerHTML = coin + '<div><b>Credits</b><small>For AI tools</small></div><button type="button" class="btn main">Buy credits</button>';
+  wallet.querySelector('button').onclick = buy;
+  document.querySelector('#home .strip').before(wallet);
+  const pills = [...document.querySelectorAll('main .head')].map(head => {
+    const p = document.createElement('button');
+    p.type = 'button'; p.className = 'btn pill'; p.title = 'Buy credits';
+    p.innerHTML = coin + '<span>Credits</span>';
+    p.onclick = buy;
+    head.appendChild(p);
+    return p;
+  });
+  function paint(d) {
+    const n = d.credits + (d.credits === 1 ? ' credit' : ' credits');
+    wallet.querySelector('b').textContent = n;
+    wallet.querySelector('small').textContent = d.freeBop ? 'Free headbop ready' : 'For AI tools';
+    pills.forEach(p => { p.querySelector('span').textContent = n; });
+  }
   async function call(route, extra) {
     let r, d;
     try { r = await fetch(API + route, { method: 'POST', body: JSON.stringify(Object.assign({ key }, extra)) }); d = await r.json(); }
     catch (e) { throw new Error('Can\'t reach the credits server. Check your internet.'); }
     if (!r.ok) throw new Error(d.error);
-    badge.textContent = d.credits + ' credits' + (d.freeBop ? ', free headbop ready' : '') + ' (buy)';
+    paint(d);
     return d;
   }
   window.VKP = {
@@ -43,5 +66,7 @@
     e.stopPropagation(); e.preventDefault(); e.target.value = '';
     call('/dev', { password: m[1], amount: +m[2] }).then(d => toast('You now have ' + d.credits + ' credits', 4000), x => toast('Error: ' + x.message, 4000));
   }, true);
+  // refresh the balance when coming back from the shop
+  window.addEventListener('focus', () => call('/me').catch(() => {}));
   call('/me').catch(() => {});
 })();
