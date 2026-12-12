@@ -36,10 +36,21 @@
     head.appendChild(p);
     return p;
   });
+  const bopNote = document.createElement('small');
+  bopNote.style.cssText = 'color:inherit;opacity:.75;font-weight:400';
+  document.querySelector('[data-pup="headbop"]').appendChild(bopNote);
+  // what the next headbop costs, going only by what the server reports
+  function bopText(d) {
+    if (d.freeBop) return '1 free headbop left today';
+    if (d.bopsLeft > 0) return d.bopsLeft + ' plan headbop' + (d.bopsLeft === 1 ? '' : 's') + ' left this week';
+    return d.bopCost ? d.bopCost + ' credits' : '';
+  }
   function paint(d) {
+    bopNote.textContent = bopText(d);
+    bopNote.hidden = !bopNote.textContent;
     const n = d.credits + (d.credits === 1 ? ' credit' : ' credits');
     wallet.querySelector('b').textContent = n;
-    wallet.querySelector('small').textContent = d.freeBop ? 'Free headbop ready' : 'For AI tools';
+    wallet.querySelector('small').textContent = d.freeBop ? '1 free headbop left today' : bopText(d) || 'For AI tools';
     pills.forEach(p => { p.querySelector('span').textContent = n; });
   }
   async function call(route, extra) {
