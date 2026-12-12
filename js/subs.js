@@ -1,4 +1,4 @@
-// Auto subtitles: copy a text layer from the user's own project (.aep) and add .ffx presets (glow etc.) to every caption.
+// Auto subtitles: copy a text layer from the user's own project (.aep), add .ffx presets (glow etc.), reveal animations, position, case and inverted text on every caption.
 (function () {
   const T = Object.assign({ on: false, path: '', pick: null, place: 'keep' }, store('subTpl') || {});
   const F = Object.assign({ on: true, list: [] }, store('subFfx') || {});
@@ -6,12 +6,15 @@
   const base = p => p.split(/[\\/]/).pop();
   const ffxOn = () => F.on ? F.list.filter(x => x.on).map(x => x.path) : [];
   let layers = [];
+  const on = id => $(id).classList.contains('on');
 
   function summary() {
     const parts = [], n = ffxOn().length, tpl = T.on && T.path;
     if (tpl) parts.push('text from ' + base(T.path) + (T.pick ? ' (' + T.pick.n + ')' : ''));
+    if (on('rvSw')) parts.push({ type: 'type on', fade: 'soft fade', pop: 'pop in', rise: 'rise in', drop: 'drop in' }[$('rvKind').value] + ' by ' + { 1: 'letter', 3: 'word', 4: 'line' }[$('txBy').value]);
+    if (on('capInv')) parts.push('inverted');
     if (n) parts.push(n + ' FFX on every caption');
-    $('subSummary').textContent = parts.length ? 'Style: ' + parts.join(' + ') : 'Style: plain text. Pick your own text in Project, or a glow in FFX.';
+    $('subSummary').textContent = parts.length ? 'Style: ' + parts.join(' + ') : 'Style: plain text. Add a reveal in Reveal, or your own text in Project.';
     $('wSizeBox').style.opacity = tpl ? .4 : 1;
     $('wSizeBox').title = tpl ? 'Your project text keeps its own size' : '';
   }
@@ -60,14 +63,21 @@
     T.on = !T.on; saveT(); $('tplSw').classList.toggle('on', T.on); summary();
   };
   $('tplLayer').onchange = e => choose(+e.target.value);
-  $('tplPlace').onchange = e => { T.place = e.target.value; saveT(); };
   $('tplScan').onclick = () => scan(true);
-  $('tplTest').onclick = async () => {
-    if (!T.path) return toast('Choose a project first.');
-    const caps = [{ s: 0, e: 2, t: 'Your subtitle here' }], opts = Object.assign(window.vkSubOpts(), { test: true, size: +$('wSize').value || 80 });
-    opts.tpl = { path: T.path, pick: T.pick };
+  async function testCaption() {
+    const caps = [{ s: 0, e: 2, t: 'Your subtitle here' }]; window.vkCaps(caps);
+    const opts = Object.assign(window.vkSubOpts(), { test: true, size: +$('wSize').value || 80 });
     toast(await jsx(`vk_addSubs(${esc(JSON.stringify(caps))}, ${esc(JSON.stringify(opts))})`), 4000);
-  };
+  }
+  ['tplTest', 'rvTest', 'lkTest'].forEach(id => $(id).onclick = testCaption);
+
+  /* ---------- Reveal + Style tabs ---------- */
+  ['rvSw', 'capInv', 'capStroke'].forEach(id => $(id).onclick = () => $(id).classList.toggle('on'));
+  const anim = () => ({ on: true, kind: $('rvKind').value, by: +$('txBy').value || 1, secs: Math.max(0.1, +$('txLen').value || 0.4), order: $('rvOrder').value, out: $('rvOut').value });
+  const animArgs = () => { const a = anim(); return `${esc(a.kind)}, ${a.by}, ${a.secs}, ${esc(a.order)}, ${esc(a.out)}`; };
+  $('rvNow').onclick = async () => { toast('Adding the reveal...', 0); toast(await jsx(`vk_animExisting(${animArgs()})`), 4000); };
+  $('rvSel').onclick = async () => toast(await jsx(`vk_textAnim(${animArgs()})`), 3800);
+  ['input', 'change', 'click'].forEach(n => $('subs').addEventListener(n, () => setTimeout(summary)));
 
   /* ---------- FFX tab ---------- */
   function drawFfx() {
@@ -100,9 +110,28 @@
     toast(await jsx(`vk_ffxExisting(${esc(JSON.stringify(list))})`), 4000);
   };
 
-  window.vkSubOpts = () => ({ tpl: T.on && T.path ? { path: T.path, pick: T.pick } : null, place: T.place, ffx: ffxOn() });
+  window.vkSubOpts = () => {
+    const hex = $('capColor').value || '#f2e6d4';
+    return {
+      tpl: T.on && T.path ? { path: T.path, pick: T.pick } : null, ffx: ffxOn(),
+      place: $('capPlace').value, h: $('capH').value, nudge: +$('capNudge').value || 0,
+      invert: on('capInv'), stroke: on('capStroke'), track: +$('capTrack').value || 0,
+      color: [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255),
+      anim: Object.assign(anim(), { on: on('rvSw') })
+    };
+  };
+  // Upper/lower/title case, applied to the words before they reach After Effects.
+  window.vkCaps = caps => {
+    const m = $('capCase').value; if (!m) return;
+    caps.forEach(c => {
+      c.t = m === 'upper' ? c.t.toUpperCase() : m === 'lower' ? c.t.toLowerCase()
+        : c.t.toLowerCase().replace(/(^|[\s"(\u201C-])(\p{L})/gu, (x, a, b) => a + b.toUpperCase());
+    });
+  };
 
   $('tplName').textContent = T.path ? base(T.path) : 'None chosen'; $('tplName').title = T.path;
-  $('tplSw').classList.toggle('on', T.on); $('tplPlace').value = T.place;
+  $('tplSw').classList.toggle('on', T.on);
+  // captions placed with the old Project setting keep their spot
+  if ((store('ui') || {}).capPlace === undefined && T.place) $('capPlace').value = T.place;
   drawLayers(); drawFfx();
 })();

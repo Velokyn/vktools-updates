@@ -279,7 +279,7 @@ section.on h2{animation:none}
 
 <section id="motion">
   <h2>Motion</h2>
-  <p class="sub">One-click expressions, text animation and keyframe tools</p>
+  <p class="sub">One-click expressions, number counter and keyframe tools</p>
   <div class="pane" data-tab="Expressions">
     <div class="stat" style="margin:0 0 8px">Select a layer, or a property. Sliders are added to the layer so you can tune the feel.</div>
     <div class="grid">
@@ -294,20 +294,11 @@ section.on h2{animation:none}
     </div>
     <button class="btn" style="width:100%;margin-top:8px;text-align:center" data-ex="clear">Remove expressions from selected</button>
   </div>
-  <div class="pane" data-tab="Text">
+  <div class="pane" data-tab="Counter">
+    <div class="stat" style="margin:0 0 8px">Select a text layer. Looking for letter-by-letter reveals? They live in Auto subtitles now.</div>
     <div class="card">
-      <div class="row" style="margin:0"><div><label>Reveal by</label><select id="txBy"><option value="1">Letters</option><option value="3">Words</option><option value="4">Lines</option></select></div>
-      <div><label>Length (seconds)</label><input type="number" id="txLen" value="1" min="0.1" step="0.1"></div></div>
-    </div>
-    <div class="grid">
-      <button class="btn" data-txt="type">Type on<small>Crisp, one by one</small></button>
-      <button class="btn" data-txt="fade">Soft fade in<small>Smooth stagger</small></button>
-      <button class="btn" data-txt="pop">Pop in<small>Grows from nothing</small></button>
-      <button class="btn" data-txt="rise">Rise in<small>Slides up while fading</small></button>
-    </div>
-    <h3>Number counter</h3>
-    <div class="card">
-      <label>Count up to</label><input type="number" id="txTo" value="100">
+      <div class="row" style="margin:0"><div><label>Count up to</label><input type="number" id="txTo" value="100"></div>
+      <div><label>Length (seconds)</label><input type="number" id="ctLen" value="1" min="0.1" step="0.1"></div></div>
       <button class="btn main" style="width:100%;margin-top:10px" id="txCount">Make selected text a counter</button>
     </div>
   </div>
@@ -340,6 +331,37 @@ section.on h2{animation:none}
   <div class="stat">Runs Whisper on your computer. Nothing gets uploaded.</div>
   </div>
 
+  <div class="pane" data-tab="Reveal">
+  <div class="card">
+    <div class="set"><div>Animate every caption<div class="stat">Each caption reveals itself as it appears, added while the subtitles are made.</div></div><button class="sw on" id="rvSw" aria-label="Animate every caption"></button></div>
+    <label style="margin-top:8px">Animation</label>
+    <select id="rvKind"><option value="type">Type on (crisp, one by one)</option><option value="fade">Soft fade in</option><option value="pop">Pop in</option><option value="rise">Rise in</option><option value="drop">Drop in</option></select>
+    <div class="row"><div><label>Reveal by</label><select id="txBy"><option value="1">Letters</option><option value="3">Words</option><option value="4">Lines</option></select></div>
+    <div><label>Order</label><select id="rvOrder"><option value="fwd">First to last</option><option value="back">Last to first</option><option value="rand">Random</option></select></div></div>
+    <div class="row"><div><label>Reveal time (seconds)</label><input type="number" id="txLen" value="0.4" min="0.1" step="0.1"></div>
+    <div><label>Exit</label><select id="rvOut"><option value="none">None</option><option value="fade">Fade out</option></select></div></div>
+    <div class="stat" style="margin-top:8px">A reveal never takes longer than 80% of its caption.</div>
+  </div>
+  <div class="row" style="margin:8px 0 0"><button class="btn" id="rvNow">Add to subtitles in this comp</button><button class="btn" id="rvSel">Add to selected text</button></div>
+  <button class="btn" style="width:100%;margin-top:6px" id="rvTest">Test at playhead</button>
+  </div>
+
+  <div class="pane" data-tab="Style">
+  <div class="card">
+    <label>Where captions go</label>
+    <select id="capPlace"><option value="keep">Default (bottom, or my project's spot)</option><option value="top">Top</option><option value="upper">Upper third</option><option value="center">Center</option><option value="lower">Lower third</option><option value="bottom">Bottom</option></select>
+    <div class="row"><div><label>Side</label><select id="capH"><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select></div>
+    <div><label>Nudge down (%)</label><input type="number" id="capNudge" value="0" step="1" min="-50" max="50"></div></div>
+    <div class="row"><div><label>Text case</label><select id="capCase"><option value="">As spoken</option><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title">Title Case</option></select></div>
+    <div><label>Letter spacing</label><input type="number" id="capTrack" value="0" step="10"></div></div>
+    <div class="set"><div>Inverted text<div class="stat">Flips the colours of the video behind each caption (Difference blend mode, white text, no outline).</div></div><button class="sw" id="capInv" aria-label="Inverted text"></button></div>
+    <div class="set"><div>Outline<div class="stat">Dark outline on plain text.</div></div><button class="sw on" id="capStroke" aria-label="Outline"></button></div>
+    <div class="set"><div>Text colour<div class="stat">For plain text. Your project text keeps its own.</div></div><input type="color" id="capColor" value="#f2e6d4" aria-label="Text colour" style="width:44px;height:26px;padding:0;border:0;background:none;flex:none"></div>
+  </div>
+  <button class="btn" style="width:100%;margin-top:8px" id="lkTest">Test at playhead</button>
+  <div class="stat">Position, case, spacing, colour and inverted text are used when you press Make subtitles.</div>
+  </div>
+
   <div class="pane" data-tab="Project">
   <div class="card">
     <div class="set"><div>Use text from my project<div class="stat">Every caption copies your text layer: font, colours, stroke, effects and animation.</div></div><button class="sw" id="tplSw" aria-label="Use text from my project"></button></div>
@@ -348,8 +370,6 @@ section.on h2{animation:none}
     <label>Text layer to copy</label>
     <select id="tplLayer"></select>
     <div class="stat" id="tplInfo" style="margin:6px 0 8px"></div>
-    <label>Where captions go</label>
-    <select id="tplPlace"><option value="keep">Same spot as in my project</option><option value="bottom">Bottom middle</option><option value="center">Center</option></select>
     <div class="row" style="margin:8px 0 0"><button class="btn" id="tplScan">Find text again</button><button class="btn" id="tplTest">Test at playhead</button></div>
   </div>
   <div class="stat">Save your text in its own small project. VK Tools brings it into a "VK Subtitle styles" folder and swaps in the words. Change the .aep? Press Find text again.</div>
@@ -363,11 +383,6 @@ section.on h2{animation:none}
     <button class="btn" style="width:100%;margin-top:6px" id="ffxNow">Add to subtitles already in this comp</button>
   </div>
   <div class="stat">Make one in After Effects: set up your glow on a text layer, select the effects, then Animation &gt; Save Animation Preset.</div>
-  </div>
-
-  <div class="pane" data-tab="Smart">
-  <div class="card"><div class="stat">Add .ffx text presets or .aep projects. A caption gets a style only when its words match; the rest use your Project and FFX settings. Separate words with commas, or use * for every unmatched caption.</div>
-    <div id="stList"></div><button class="btn" style="width:100%" id="stAdd">Add style file</button></div>
   </div>
 </section>
 

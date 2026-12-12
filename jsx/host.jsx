@@ -1,4 +1,4 @@
-var VK_VERSION = "1.14.1";
+var VK_VERSION = "1.17.0";
 function vk_version() { return VK_VERSION; }
 function vk_comp() { var c = app.project.activeItem; return (c && c instanceof CompItem) ? c : null; }
 function vk_compName() { var c = vk_comp(); return c ? c.name : ""; }
@@ -93,7 +93,7 @@ function vk_applyEase(x1, y1, x2, y2) {
 function vk_addSubs(json, optsJson) {
   var c = vk_comp(); if (!c) return "Open a comp first.";
   var caps = eval("(" + json + ")"), o = typeof optsJson === "number" ? { size: optsJson } : (optsJson ? eval("(" + optsJson + ")") : {});
-  var size = o.size || 80, place = o.place || "keep", ffx = o.ffx || [], src = c.selectedLayers[0];
+  var size = o.size || 80, place = o.place || "keep", ffx = o.ffx || [], src = c.selectedLayers[0], an = o.anim && o.anim.on ? o.anim : null, animBad = 0;
   var off = o.test ? c.time : (src ? src.startTime : 0), t0 = c.time, i, j, made = 0, bad = 0, note = "", cache = {}, tpl = null;
   app.beginUndoGroup("VK Subtitles");
   app.beginSuppressDialogs();
@@ -105,12 +105,14 @@ function vk_addSubs(json, optsJson) {
     for (i = caps.length - 1; i >= 0; i--) {
       var cap = caps[i], f = cap.f || "", l = null;
       if (cap.e <= cap.s) cap.e = cap.s + c.frameDuration * 4;
-      if (/\.aep$/i.test(f)) { if (cache[f] === undefined) cache[f] = vk_tplResolve(f, null); if (cache[f]) l = vk_copyTpl(c, cache[f], cap, off, place); }
-      if (!l && tpl) l = vk_copyTpl(c, tpl, cap, off, place);
-      if (!l) l = vk_plainSub(c, cap, off, size);
+      if (/\.aep$/i.test(f)) { if (cache[f] === undefined) cache[f] = vk_tplResolve(f, null); if (cache[f]) l = vk_copyTpl(c, cache[f], cap, off, o); }
+      if (!l && tpl) l = vk_copyTpl(c, tpl, cap, off, o);
+      if (!l) l = vk_plainSub(c, cap, off, size, o);
       l.name = o.test ? "VK test caption" : "SUB " + (i + 1);
       var list = /\.ffx$/i.test(f) ? [f].concat(ffx) : ffx;
       if (list.length) bad += vk_applyFFX(c, l, list, cap.t);
+      if (o.invert) { try { l.blendingMode = BlendingMode.DIFFERENCE; } catch (e3) {} }
+      if (an) { try { vk_animText(l, an.kind, an.by, Math.min(an.secs, (l.outPoint - l.inPoint) * 0.8), an.order, an.out); } catch (e4) { animBad++; } }
       made++;
     }
   } catch (e) { note += ". Stopped early: " + e.toString(); }
@@ -119,16 +121,23 @@ function vk_addSubs(json, optsJson) {
   app.endSuppressDialogs(false);
   app.endUndoGroup();
   if (o.test) return made ? "Test caption added at the playhead" + note : "Test failed" + note;
-  return "Added " + made + " subtitle layers" + (bad ? ", " + bad + " FFX couldn't be applied" : "") + note;
+  return "Added " + made + " subtitle layers" + (bad ? ", " + bad + " FFX couldn't be applied" : "") + (animBad ? ", " + animBad + " reveals couldn't be added" : "") + note;
 }
 
-function vk_plainSub(c, cap, off, size) {
+function vk_plainSub(c, cap, off, size, o) {
+  o = o || {};
+  var h = o.h || "center", nudge = o.nudge || 0, place = o.place || "keep";
   var t = c.layers.addText(cap.t), doc = t.property("Source Text").value;
-  doc.fontSize = size; doc.fillColor = [0.95, 0.9, 0.83]; doc.justification = ParagraphJustification.CENTER_JUSTIFY;
-  doc.applyStroke = true; doc.strokeColor = [0.07, 0.05, 0.04]; doc.strokeWidth = size / 12; doc.strokeOverFill = false;
+  var stroke = o.stroke !== false && !o.invert;
+  doc.fontSize = size; doc.fillColor = o.invert ? [1, 1, 1] : (o.color || [0.95, 0.9, 0.83]);
+  doc.justification = h === "left" ? ParagraphJustification.LEFT_JUSTIFY : (h === "right" ? ParagraphJustification.RIGHT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY);
+  doc.applyStroke = stroke;
+  if (stroke) { doc.strokeColor = [0.07, 0.05, 0.04]; doc.strokeWidth = size / 12; doc.strokeOverFill = false; }
+  if (o.track) { try { doc.tracking = o.track; } catch (e0) {} }
   t.property("Source Text").setValue(doc);
-  t.property("Position").setValue([c.width / 2, c.height * 0.78]);
   t.inPoint = off + cap.s; t.outPoint = off + cap.e;
+  if (place === "keep" && h === "center" && !nudge) t.property("Position").setValue([c.width / 2, c.height * 0.78]);
+  else vk_placeSub(c, t, place === "keep" ? "bottom" : place, h, nudge);
   return t;
 }
 
@@ -648,16 +657,22 @@ function vk_scalePos(p, sx, sy) {
   if (p.numKeys) for (var k = 1; k <= p.numKeys; k++) p.setValueAtKey(k, sc(p.keyValue(k)));
   else p.setValue(sc(p.value));
 }
-function vk_placeSub(c, l, place) {
+var VK_Y = { top: 0.1, upper: 0.28, center: 0.5, lower: 0.66, bottom: 0.78 };
+function vk_placeSub(c, l, place, h, nudge) {
   var ap = l.property("Anchor Point"), pos = l.property("Position");
   if (ap.numKeys || pos.numKeys || pos.dimensionsSeparated) return;
-  var r = l.sourceRectAtTime((l.inPoint + l.outPoint) / 2, false), na = [r.left + r.width / 2, r.top + r.height / 2], old = ap.value;
+  var r = l.sourceRectAtTime((l.inPoint + l.outPoint) / 2, false), old = ap.value;
+  var ax = r.left + r.width / 2; if (h === "left") ax = r.left; else if (h === "right") ax = r.left + r.width;
+  var na = [ax, r.top + r.height / 2];
   ap.setValue(old.length > 2 ? [na[0], na[1], old[2]] : na);
-  var y = place === "center" ? c.height / 2 : c.height * 0.78, pv = pos.value;
-  pos.setValue(pv.length > 2 ? [c.width / 2, y, pv[2]] : [c.width / 2, y]);
+  var x = h === "left" ? c.width * 0.08 : (h === "right" ? c.width * 0.92 : c.width / 2);
+  var fy = VK_Y[place]; if (fy === undefined) fy = 0.78;
+  var y = c.height * fy + c.height * (nudge || 0) / 100, pv = pos.value;
+  pos.setValue(pv.length > 2 ? [x, y, pv[2]] : [x, y]);
 }
-function vk_copyTpl(c, a, cap, off, place) {
-  var src = a.layer, sc = a.comp, par = src.parent, lk = src.locked;
+function vk_copyTpl(c, a, cap, off, o) {
+  o = o || {};
+  var place = o.place || "keep", src = a.layer, sc = a.comp, par = src.parent, lk = src.locked;
   try {
     src.locked = false;
     if (par) src.parent = null;
@@ -668,11 +683,15 @@ function vk_copyTpl(c, a, cap, off, place) {
   var l = c.layer(1);
   try { l.locked = false; l.enabled = true; l.solo = false; l.shy = false; } catch (e1) {}
   vk_setText(l, cap.t);
+  if (o.track) { try { var sp = l.property("Source Text"), d1 = sp.value; d1.tracking = o.track; sp.setValue(d1); } catch (e3) {} }
   l.startTime += off + cap.s - l.inPoint;
   l.outPoint = off + cap.e;
   try {
-    if (place === "keep") { if (sc.width !== c.width || sc.height !== c.height) vk_scalePos(l.property("Position"), c.width / sc.width, c.height / sc.height); }
-    else vk_placeSub(c, l, place);
+    if (place === "keep") {
+      if (sc.width !== c.width || sc.height !== c.height) vk_scalePos(l.property("Position"), c.width / sc.width, c.height / sc.height);
+      var pp = l.property("Position");
+      if (o.nudge && !pp.numKeys && !pp.dimensionsSeparated) { var pv0 = pp.value; pp.setValue(pv0.length > 2 ? [pv0[0], pv0[1] + c.height * o.nudge / 100, pv0[2]] : [pv0[0], pv0[1] + c.height * o.nudge / 100]); }
+    } else vk_placeSub(c, l, place, o.h || "center", o.nudge || 0);
   } catch (e2) {}
   vk_fixExpr(l);
   return l;
@@ -845,31 +864,58 @@ function vk_keys(act) {
   return "Done on " + n + " propert" + (n > 1 ? "ies" : "y");
 }
 
-function vk_textAnim(kind, by, secs) {
+function vk_animText(L, kind, by, secs, order, out) {
+  var anims = L.property("ADBE Text Properties").property("ADBE Text Animators"), k;
+  for (k = anims.numProperties; k >= 1; k--) { try { if (anims.property(k).name.indexOf("VK ") === 0) anims.property(k).remove(); } catch (e00) {} }
+  var an = anims.addProperty("ADBE Text Animator");
+  an.name = "VK " + kind;
+  var pr = an.property("ADBE Text Animator Properties");
+  if (kind === "pop") pr.addProperty("ADBE Text Scale 3D").setValue([0, 0, 0]);
+  if (kind === "rise") pr.addProperty("ADBE Text Position 3D").setValue([0, 70, 0]);
+  if (kind === "drop") pr.addProperty("ADBE Text Position 3D").setValue([0, -70, 0]);
+  pr.addProperty("ADBE Text Opacity").setValue(0);
+  var rs = an.property("ADBE Text Selectors").property(1);
+  var adv = null; try { adv = rs.property("ADBE Text Range Advanced"); } catch (e0) {}
+  var ty = vk_pick(rs, ["ADBE Text Range Type2"]) || (adv ? vk_pick(adv, ["ADBE Text Range Type2"]) : null); if (ty) try { ty.setValue(by); } catch (e1) {}
+  if (kind === "type") { var sm = vk_pick(rs, ["ADBE Text Selector Smoothness"]) || (adv ? vk_pick(adv, ["ADBE Text Selector Smoothness"]) : null); if (sm) try { sm.setValue(0); } catch (e2) {} }
+  if (order === "rand") { var rn = vk_pick(rs, ["ADBE Text Randomize Order"]) || (adv ? vk_pick(adv, ["ADBE Text Randomize Order"]) : null); if (rn) try { rn.setValue(1); } catch (e5) {} }
+  var t0 = L.inPoint, st = vk_pick(rs, ["ADBE Text Percent Start", "ADBE Text Index Start", "Start"]);
+  if (!st) throw "Could not find the text range selector.";
+  var en = order === "back" ? vk_pick(rs, ["ADBE Text Percent End", "ADBE Text Index End", "End"]) : null;
+  if (en) { en.setValueAtTime(t0, 100); en.setValueAtTime(t0 + secs, 0); }
+  else { st.setValueAtTime(t0, 0); st.setValueAtTime(t0 + secs, 100); }
+  if (out === "fade") {
+    var op = L.property("ADBE Transform Group").property("ADBE Opacity");
+    if (!op.numKeys && !op.expression) { var fd = Math.min(0.15, (L.outPoint - L.inPoint) / 3), ov = op.value; op.setValueAtTime(L.outPoint - fd, ov); op.setValueAtTime(L.outPoint, 0); }
+  }
+}
+function vk_textAnim(kind, by, secs, order, out) {
   var c = vk_comp(); if (!c) return "Open a comp first.";
   var sel = c.selectedLayers, i, n = 0;
   app.beginUndoGroup("VK Text " + kind);
   try {
     for (i = 0; i < sel.length; i++) {
       var L = sel[i]; if (!(L instanceof TextLayer)) continue;
-      var an = L.property("ADBE Text Properties").property("ADBE Text Animators").addProperty("ADBE Text Animator");
-      an.name = "VK " + kind;
-      var pr = an.property("ADBE Text Animator Properties");
-      if (kind === "pop") pr.addProperty("ADBE Text Scale 3D").setValue([0, 0, 0]);
-      if (kind === "rise") pr.addProperty("ADBE Text Position 3D").setValue([0, 70, 0]);
-      pr.addProperty("ADBE Text Opacity").setValue(0);
-      var rs = an.property("ADBE Text Selectors").property(1);
-      var adv = null; try { adv = rs.property("ADBE Text Range Advanced"); } catch (e0) {}
-      var ty = vk_pick(rs, ["ADBE Text Range Type2"]) || (adv ? vk_pick(adv, ["ADBE Text Range Type2"]) : null); if (ty) try { ty.setValue(by); } catch (e1) {}
-      if (kind === "type") { var sm = vk_pick(rs, ["ADBE Text Selector Smoothness"]) || (adv ? vk_pick(adv, ["ADBE Text Selector Smoothness"]) : null); if (sm) try { sm.setValue(0); } catch (e2) {} }
-      var st = vk_pick(rs, ["ADBE Text Percent Start", "ADBE Text Index Start", "Start"]);
-      if (!st) throw "Could not find the text range selector.";
-      st.setValueAtTime(L.inPoint, 0); st.setValueAtTime(L.inPoint + secs, 100);
+      vk_animText(L, kind, by, Math.min(secs, Math.max(0.1, (L.outPoint - L.inPoint) * 0.8)), order, out);
       n++;
     }
   } catch (e) { app.endUndoGroup(); return "Error: " + e.toString(); }
   app.endUndoGroup();
   return n ? "Added to " + n + " text layer(s)" : "Select a text layer first.";
+}
+function vk_animExisting(kind, by, secs, order, out) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var subs = [], i, n = 0, bad = 0;
+  for (i = 1; i <= c.numLayers; i++) { var L = c.layer(i); if (L instanceof TextLayer && L.name.indexOf("SUB ") === 0) subs.push(L); }
+  if (!subs.length) return "No subtitles in this comp yet. Make some first.";
+  app.beginUndoGroup("VK Subtitle reveal");
+  for (i = 0; i < subs.length; i++) {
+    var lk = subs[i].locked;
+    try { subs[i].locked = false; vk_animText(subs[i], kind, by, Math.min(secs, Math.max(0.1, (subs[i].outPoint - subs[i].inPoint) * 0.8)), order, out); n++; } catch (e) { bad++; }
+    try { subs[i].locked = lk; } catch (e1) {}
+  }
+  app.endUndoGroup();
+  return "Reveal added to " + n + " subtitles" + (bad ? " (" + bad + " failed)" : "");
 }
 function vk_counter(to, secs) {
   var c = vk_comp(); if (!c) return "Open a comp first.";

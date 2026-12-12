@@ -7,9 +7,7 @@
   each('[data-key]', b => b.onclick = () => say(`vk_keys(${esc(b.dataset.key)})`));
   each('[data-al]', b => b.onclick = () => say(`vk_align(${esc(b.dataset.al)})`));
   each('[data-exp]', b => b.onclick = () => say(`vk_render(${esc(b.dataset.exp)})`));
-  const secs = () => Math.max(0.1, +$('txLen').value || 1);
-  each('[data-txt]', b => b.onclick = () => say(`vk_textAnim(${esc(b.dataset.txt)}, ${+$('txBy').value || 1}, ${secs()})`));
-  $('txCount').onclick = () => say(`vk_counter(${+$('txTo').value || 100}, ${secs()})`);
+  $('txCount').onclick = () => say(`vk_counter(${+$('txTo').value || 100}, ${Math.max(0.1, +$('ctLen').value || 1)})`);
   each('[data-size]', b => b.onclick = () => {
     const [w, h, tag] = b.dataset.size.split(',');
     say(`vk_reformat(${+w}, ${+h}, ${esc($('szMode').value)}, ${esc(tag)})`);
