@@ -156,6 +156,18 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 @media(max-width:860px){.plans,.rates{grid-template-columns:1fr}.plans{max-width:420px;margin:0 auto}.steps{grid-template-columns:1fr 1fr}section{padding:80px 0}.community .wrap{margin-inline:16px}}
 @media(max-width:520px){.steps{grid-template-columns:1fr}.free dl{gap:14px;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.plan.feature{animation:none}}
+#buynote{max-width:none;margin:0 0 42px;padding:28px;text-align:center;border:2px solid var(--tan);border-radius:24px;background:radial-gradient(500px 220px at 50% 0,rgba(220,191,138,.2),transparent 75%),var(--bg2);box-shadow:0 0 60px -22px rgba(220,191,138,.65);scroll-margin:90px}
+#buynote h3{font-size:clamp(20px,3vw,27px)}
+#buysteps{list-style:none;padding:0;margin:20px 0 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+#buysteps li{display:flex;align-items:center;justify-content:center;gap:12px;padding:14px;border-radius:16px;background:rgba(0,0,0,.28);font-weight:700;font-size:15px;text-align:left}
+#buysteps b{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--gold);color:#1a140d}
+#buysteps em{font-style:normal;color:var(--tan)}
+#buynote p{margin:0 auto;font-size:14px;color:var(--muted)}#buynote p a{color:var(--tan)}
+#buynote.linked #buysteps,#buynote.linked p{display:none}
+#buynote.nudge{animation:nudge .5s ease 2}
+@keyframes nudge{50%{transform:scale(1.025);box-shadow:0 0 80px -8px rgba(220,191,138,.9)}}
+@media(max-width:860px){#buysteps{grid-template-columns:1fr}#buysteps li{justify-content:flex-start}}
+@media(prefers-reduced-motion:reduce){#buynote.nudge{animation:none}}
 </style>
 </head>
 <body>
@@ -201,6 +213,11 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 <h2>Premium credits</h2>
 <p class="muted">Start free. Pick a plan when you want more headbops and more subtitle time.</p>
 <div class="free"><h3>Free</h3><dl><div><dt>300</dt><dd>credits to start</dd></div><div><dt>25</dt><dd>more credits each day</dd></div><div><dt>1</dt><dd>headbop a day</dd></div></dl></div>
+<div id="buynote" role="status">
+<h3 id="buytitle">How to buy: start inside VK Tools</h3>
+<ol id="buysteps"><li><b>1</b>Open VK Tools in After Effects</li><li><b>2</b><span>Click <em>Buy credits</em> on Home</span></li><li><b>3</b>Pick your plan on the page that opens</li></ol>
+<p>This links the purchase to your account. <a href="VKTools.zxp" download>Don’t have VK Tools yet? Download it free.</a></p>
+</div>
 <div class="plans">
 <article class="plan"><h3>Starter</h3>
 <p class="price"><span class="amt">$4.99</span><span>USD a month</span></p>
@@ -219,7 +236,6 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 <a class="btn buy ghost" data-link="https://buy.stripe.com/3cI8wOaBk3Tl7VWexDbAs06" href="#premium">Get Studio</a></article>
 </div>
 <div class="rates"><p><strong>Subtitles</strong> use 1 credit per second of processing.</p><p><strong>Extra headbops</strong> cost 100 credits each.</p><p><strong>Paid plans</strong> add monthly credits in place of the daily 25.</p></div>
-<p class="muted" id="buynote">To buy, click Buy credits inside VK Tools. It brings you here with your account linked.</p>
 </div></section>
 
 <section id="install"><div class="wrap">
@@ -265,9 +281,10 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 
 <script>
 (function(){var k=new URLSearchParams(location.search).get('key');
+if(/^[a-f0-9]{40}$/.test(k||'')){document.getElementById('buynote').classList.add('linked');document.getElementById('buytitle').textContent='Your account is linked. Pick a plan below.'}
 document.querySelectorAll('.buy').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var n=document.getElementById('buynote');
-if(!/^[a-f0-9]{40}$/.test(k||''))n.textContent='Open VK Tools and click the credits button first, so the purchase goes to your account.';
-else if(!a.dataset.link)n.textContent='Payments open soon.';
+if(!/^[a-f0-9]{40}$/.test(k||'')){n.classList.remove('nudge');void n.offsetWidth;n.classList.add('nudge');n.scrollIntoView({block:'center',behavior:'smooth'})}
+else if(!a.dataset.link)document.getElementById('buytitle').textContent='Payments open soon.';
 else location.href=a.dataset.link+'?client_reference_id='+k})})})();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
