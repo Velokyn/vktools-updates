@@ -1,4 +1,4 @@
-var VK_VERSION = "1.17.3";
+var VK_VERSION = "1.18.0";
 function vk_version() { return VK_VERSION; }
 function vk_comp() { var c = app.project.activeItem; return (c && c instanceof CompItem) ? c : null; }
 function vk_compName() { var c = vk_comp(); return c ? c.name : ""; }
@@ -105,6 +105,8 @@ function vk_addSubs(json, optsJson) {
     for (i = caps.length - 1; i >= 0; i--) {
       var cap = caps[i], f = cap.f || "", l = null;
       if (cap.e <= cap.s) cap.e = cap.s + c.frameDuration * 4;
+      var spanLen = cap.e - cap.s;
+      if (an && an.over > 0 && !o.test) cap.e += an.over;
       if (/\.aep$/i.test(f)) { if (cache[f] === undefined) cache[f] = vk_tplResolve(f, null); if (cache[f]) l = vk_copyTpl(c, cache[f], cap, off, o); }
       if (!l && tpl) l = vk_copyTpl(c, tpl, cap, off, o);
       if (!l) l = vk_plainSub(c, cap, off, size, o);
@@ -112,7 +114,7 @@ function vk_addSubs(json, optsJson) {
       var list = /\.ffx$/i.test(f) ? [f].concat(ffx) : ffx;
       if (list.length) bad += vk_applyFFX(c, l, list, cap.t);
       if (o.invert) { try { l.blendingMode = BlendingMode.DIFFERENCE; } catch (e3) { invBad++; } }
-      if (an) { try { vk_animText(l, an.kind, an.by, Math.min(an.secs, (l.outPoint - l.inPoint) * 0.8), an.order, an.out); } catch (e4) { animBad++; if (!animErr) animErr = e4.toString(); } }
+      if (an) { try { vk_animText(l, an.kind, an.by, Math.min(an.secs, spanLen * 0.8), an.order, an.out, an.fade); } catch (e4) { animBad++; if (!animErr) animErr = e4.toString(); } }
       made++;
     }
   } catch (e) { note += ". Stopped early: " + e.toString(); }
@@ -864,7 +866,7 @@ function vk_keys(act) {
   return "Done on " + n + " propert" + (n > 1 ? "ies" : "y");
 }
 
-function vk_animText(L, kind, by, secs, order, out) {
+function vk_animText(L, kind, by, secs, order, out, fadeLen) {
   var step = "start";
   try {
     step = "animators";
@@ -894,28 +896,38 @@ function vk_animText(L, kind, by, secs, order, out) {
     var en = order === "back" ? vk_pick(rs, ["ADBE Text Percent End", "ADBE Text Index End", "End"]) : null;
     if (en) { en.setValueAtTime(t0, 100); en.setValueAtTime(t0 + secs, 0); }
     else { st.setValueAtTime(t0, 0); st.setValueAtTime(t0 + secs, 100); }
+    if (kind !== "type") { var ek = en || st; try { vk_easeKey(ek, 1); vk_easeKey(ek, 2); } catch (eE) {} }
     step = "fade out";
-    if (out === "fade") {
-      var op = L.property("ADBE Transform Group").property("ADBE Opacity");
-      if (!op.numKeys && !op.expression) { var fd = Math.min(0.15, (L.outPoint - L.inPoint) / 3), ov = op.value; op.setValueAtTime(L.outPoint - fd, ov); op.setValueAtTime(L.outPoint, 0); }
+    if (out === "fade" || out === "fadeup") {
+      var fd = Math.min(fadeLen > 0 ? fadeLen : 0.25, (L.outPoint - L.inPoint) / 2), tg = L.property("ADBE Transform Group");
+      var op = tg.property("ADBE Opacity");
+      if (!op.numKeys && !op.expression) { var ov = op.value; op.setValueAtTime(L.outPoint - fd, ov); op.setValueAtTime(L.outPoint, 0); try { vk_easeKey(op, 1); vk_easeKey(op, 2); } catch (eO) {} }
+      if (out === "fadeup") {
+        var ps = tg.property("ADBE Position");
+        if (!ps.numKeys && !ps.expression && !ps.dimensionsSeparated) {
+          var pv = ps.value, dy = L.containingComp.height * 0.012;
+          ps.setValueAtTime(L.outPoint - fd, pv); ps.setValueAtTime(L.outPoint, pv.length > 2 ? [pv[0], pv[1] - dy, pv[2]] : [pv[0], pv[1] - dy]);
+          try { vk_easeKey(ps, 1); vk_easeKey(ps, 2); } catch (eP) {}
+        }
+      }
     }
   } catch (eA) { throw "[" + step + "] " + eA.toString(); }
 }
-function vk_textAnim(kind, by, secs, order, out) {
+function vk_textAnim(kind, by, secs, order, out, fadeLen) {
   var c = vk_comp(); if (!c) return "Open a comp first.";
   var sel = c.selectedLayers, i, n = 0;
   app.beginUndoGroup("VK Text " + kind);
   try {
     for (i = 0; i < sel.length; i++) {
       var L = sel[i]; if (!(L instanceof TextLayer)) continue;
-      vk_animText(L, kind, by, Math.min(secs, Math.max(0.1, (L.outPoint - L.inPoint) * 0.8)), order, out);
+      vk_animText(L, kind, by, Math.min(secs, Math.max(0.1, (L.outPoint - L.inPoint) * 0.8)), order, out, fadeLen);
       n++;
     }
   } catch (e) { app.endUndoGroup(); return "Error: " + e.toString(); }
   app.endUndoGroup();
   return n ? "Added to " + n + " text layer(s)" : "Select a text layer first.";
 }
-function vk_animExisting(kind, by, secs, order, out) {
+function vk_animExisting(kind, by, secs, order, out, fadeLen) {
   var c = vk_comp(); if (!c) return "Open a comp first.";
   var subs = [], i, n = 0, bad = 0;
   for (i = 1; i <= c.numLayers; i++) { var L = c.layer(i); if (L instanceof TextLayer && L.name.indexOf("SUB ") === 0) subs.push(L); }
@@ -923,7 +935,7 @@ function vk_animExisting(kind, by, secs, order, out) {
   app.beginUndoGroup("VK Subtitle reveal");
   for (i = 0; i < subs.length; i++) {
     var lk = subs[i].locked;
-    try { subs[i].locked = false; vk_animText(subs[i], kind, by, Math.min(secs, Math.max(0.1, (subs[i].outPoint - subs[i].inPoint) * 0.8)), order, out); n++; } catch (e) { bad++; }
+    try { subs[i].locked = false; vk_animText(subs[i], kind, by, Math.min(secs, Math.max(0.1, (subs[i].outPoint - subs[i].inPoint) * 0.8)), order, out, fadeLen); n++; } catch (e) { bad++; }
     try { subs[i].locked = lk; } catch (e1) {}
   }
   app.endUndoGroup();

@@ -73,8 +73,8 @@
 
   /* ---------- Reveal + Style tabs ---------- */
   ['rvSw', 'capInv', 'capStroke'].forEach(id => $(id).onclick = () => $(id).classList.toggle('on'));
-  const anim = () => ({ on: true, kind: $('rvKind').value, by: +$('txBy').value || 1, secs: Math.max(0.1, +$('txLen').value || 0.4), order: $('rvOrder').value, out: $('rvOut').value });
-  const animArgs = () => { const a = anim(); return `${esc(a.kind)}, ${a.by}, ${a.secs}, ${esc(a.order)}, ${esc(a.out)}`; };
+  const anim = () => ({ on: true, kind: $('rvKind').value, by: +$('txBy').value || 1, secs: Math.max(0.1, +$('txLen').value || 0.6), order: $('rvOrder').value, out: $('rvOut').value, over: Math.max(0, +$('rvOver').value || 0), fade: Math.max(0.15, +$('rvOver').value || 0.25) });
+  const animArgs = () => { const a = anim(); return `${esc(a.kind)}, ${a.by}, ${a.secs}, ${esc(a.order)}, ${esc(a.out)}, ${a.fade}`; };
   const STALE = () => 'The After Effects side is out of date (has ' + window.vkHostVersion + ', needs ' + window.vkHostWant + '). Close and reopen After Effects. ' + (window.vkHostMsg || '');
   window.vkHostOk = async () => String(await jsx('typeof vk_animText')) === 'function';
   $('rvNow').onclick = async () => { if (!await window.vkHostOk()) return toast(STALE(), 15000); toast('Adding the reveal...', 0); toast(await jsx(`vk_animExisting(${animArgs()})`), 6000); };
