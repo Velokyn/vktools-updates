@@ -3,26 +3,183 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VK Tools</title>
+<title>VK Tools: faster edits in After Effects</title>
+<meta name="description" content="VK Tools is an After Effects extension by Velokyn: auto subtitles, flow graph easing, motion presets, AI puppet, beat sync and export in one panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1c1610;color:#f1e4cc;font-family:system-ui,sans-serif;text-align:center}
-main{max-width:420px;padding:24px}
-h1{font-size:44px;margin:0 0 8px}
-a{display:inline-block;margin:20px 0;padding:14px 28px;border-radius:8px;background:#d9bd8b;color:#1c1610;font-weight:700;text-decoration:none}
-p{line-height:1.5;opacity:.85}
+:root{--bg:#17120d;--bg2:#1f1812;--line:#3a2f24;--cream:#f0e7d6;--muted:#a69a87;--tan:#dcbf8a;--plum:#2b2133;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--cream);font:17px/1.65 "Hanken Grotesk",system-ui,sans-serif}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--tan);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:700;letter-spacing:.04em;margin:0;line-height:1.15}
+h2{font-size:clamp(26px,4vw,38px);margin-bottom:14px}
+p{margin:0 0 14px;max-width:62ch}
+.muted{color:var(--muted)}
+header{position:sticky;top:0;z-index:5;background:rgba(23,18,13,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{font-family:Cinzel,serif;font-weight:700;letter-spacing:.12em;text-decoration:none}
+nav{display:flex;gap:26px;font-size:15px;color:var(--muted)}
+nav a{text-decoration:none}nav a:hover{color:var(--cream)}
+.btn{display:inline-block;padding:13px 26px;border-radius:8px;background:var(--tan);color:#1a140d;font-weight:700;text-decoration:none;border:1px solid var(--tan)}
+.btn:hover{background:#e8cc9b}
+.btn.ghost{background:transparent;color:var(--cream);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--tan)}
+.hero{padding:72px 0 88px;background:radial-gradient(900px 480px at 85% 30%,var(--plum),transparent 70%)}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
+.hero h1{font-size:clamp(46px,8vw,86px);letter-spacing:.06em}
+.hero p.lead{font-size:20px;color:#d6cab6;margin:22px 0 30px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#v{display:block;margin-top:16px;font-size:14px;color:var(--muted)}
+.stage{perspective:1000px;justify-self:center;width:min(340px,100%)}
+.tilt{position:relative;border-radius:18px;transform-style:preserve-3d;transition:transform .15s ease-out;will-change:transform;box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 1px var(--line)}
+.tilt img{display:block;width:100%;height:auto;border-radius:18px}
+.tilt::after{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;background:radial-gradient(320px circle at var(--gx,30%) var(--gy,20%),rgba(255,236,200,.16),transparent 60%)}
+.ticker{overflow:hidden;transform:rotate(-1.6deg);background:var(--tan);color:#1a140d;margin:0 -30px;padding:14px 0}
+.ticker div{display:flex;width:max-content;animation:slide 32s linear infinite}
+.ticker span{font-family:Cinzel,serif;font-weight:700;letter-spacing:.1em;padding:0 28px;white-space:nowrap}
+.ticker span::after{content:"";display:inline-block;width:7px;height:7px;background:#1a140d;transform:rotate(45deg);margin-left:56px;vertical-align:middle}
+@keyframes slide{to{transform:translateX(-50%)}}
+.band{overflow:hidden;padding:34px 0;border-top:1px solid var(--line)}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:26px}
+.tile{position:relative;overflow:hidden;padding:20px 22px;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
+.tile::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(220,191,138,.16),transparent 70%)}
+.tile:hover::before{opacity:1}
+.tile h3{font-size:16px;margin-bottom:6px}
+.tile p{margin:0;font-size:15px;color:#d6cab6}
+.hero{position:relative}
+.hero .wrap{position:relative}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(500px circle at var(--hx,70%) var(--hy,30%),rgba(220,191,138,.09),transparent 70%)}
+section{padding:80px 0;border-top:1px solid var(--line)}
+.demo{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:32px;margin:30px 0 14px}
+.demo svg{width:100%;height:auto;display:block}
+.ball{offset-path:path("M20 160 C 90 160, 90 20, 200 20");animation:run 2.6s cubic-bezier(.65,0,.35,1) infinite alternate}
+@keyframes run{from{offset-distance:0%}to{offset-distance:100%}}
+.steps{counter-reset:s;list-style:none;padding:0;margin:26px 0 0;display:grid;gap:14px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--tan);color:var(--tan);font-family:Cinzel,serif;font-weight:700}
+.log{display:grid;gap:26px;margin-top:26px}
+.log h3{font-size:18px;color:var(--tan);margin-bottom:6px}
+.log ul{margin:0;padding-left:20px;color:#d6cab6}
+.log li{margin-bottom:4px}
+details{border-bottom:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-weight:700;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";float:right;color:var(--tan);font-size:22px;line-height:1}
+details[open] summary::after{content:"\2212"}
+details p{margin:10px 0 0;color:#d6cab6}
+.community{text-align:center;background:radial-gradient(600px 300px at 50% 0,var(--plum),transparent 75%)}
+.community p{margin-left:auto;margin-right:auto}
+footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-size:14px;text-align:center}
+@media(max-width:800px){.hero .wrap,.demo{grid-template-columns:1fr}.stage{max-width:340px;margin:0 auto}.tiles{grid-template-columns:1fr}nav{gap:16px;font-size:14px}.hero{padding-top:44px}}
+@media(max-width:520px){nav a:nth-child(n+3){display:none}}
+@media(prefers-reduced-motion:reduce){.ticker div{animation:none}.tilt{transition:none}.ball{animation:none;offset-distance:100%}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<main>
+<header><div class="wrap">
+<a class="logo" href="#top">VK TOOLS</a>
+<nav><a href="#tools">Tools</a><a href="#install">Install</a><a href="#changelog">What’s new</a><a href="#faq">FAQ</a></nav>
+</div></header>
+
+<main id="top">
+<div class="hero"><div class="wrap">
+<div>
 <h1>VK Tools</h1>
-<p>After Effects extension by Velokyn<br><span id="v"></span></p>
-<a href="VKTools.zxp" download>Download VK Tools</a>
-<p>Install with a ZXP installer, restart After Effects, then open Window &gt; Extensions &gt; VK Tools. It updates itself after that.</p>
+<p class="lead">One panel inside After Effects for subtitles, easing, motion, cutouts and beat-synced edits. Built by Velokyn for people who cut fast.</p>
+<div class="cta"><a class="btn" href="VKTools.zxp" download>Download VK Tools</a><a class="btn ghost" href="#install">How to install</a></div>
+<span id="v">Checking latest version…</span>
+</div>
+<div class="stage"><div class="tilt" id="tilt"><img src="img/panel.png" alt="The VK Tools panel inside After Effects" width="480" height="900"></div></div>
+</div></div>
+
+<div class="band"><div class="ticker" aria-hidden="true"><div><span>Auto subtitles</span><span>Flow graph</span><span>AI puppet</span><span>Motion presets</span><span>Beat sync</span><span>Audio clean-up</span><span>Export</span><span>Auto subtitles</span><span>Flow graph</span><span>AI puppet</span><span>Motion presets</span><span>Beat sync</span><span>Audio clean-up</span><span>Export</span></div></div></div>
+
+<section id="tools"><div class="wrap">
+<h2>Everything in one panel</h2>
+<p class="muted">Each tool lives in its own tab. Press / to search all of them, or star the ones you use most and pin them to Home.</p>
+
+<div class="demo">
+<div>
+<h3 style="margin-bottom:12px">Flow graph</h3>
+<p>Drag the handles, watch the ball move with your easing, then apply it to selected keyframes, a property, or a whole layer. Save curves as named presets.</p>
+</div>
+<svg viewBox="0 0 220 180" role="img" aria-label="An easing curve with a ball moving along it">
+<rect x="1" y="1" width="218" height="178" rx="8" fill="none" stroke="#3a2f24"/>
+<path d="M20 160 C 90 160, 90 20, 200 20" fill="none" stroke="#dcbf8a" stroke-width="3"/>
+<path d="M20 160 L 90 160 M200 20 L 90 20" stroke="#a69a87" stroke-dasharray="3 4"/>
+<circle cx="90" cy="160" r="5" fill="#f0e7d6"/><circle cx="90" cy="20" r="5" fill="#f0e7d6"/>
+<circle class="ball" r="8" fill="#dcbf8a" stroke="#17120d" stroke-width="2"/>
+</svg>
+</div>
+
+<div class="tiles"><div class="tile"><h3>Auto subtitles</h3><p>Transcribes locally with Whisper, then copies the style of any text layer in your project, including font, colors, effects and animation. Add your own glow preset to every caption.</p></div><div class="tile"><h3>AI puppet</h3><p>Headbop, hand bop, cutouts and background-only fills. Three cutout models vote on every pixel so sleeves and fingers stay intact. Everything runs on your machine.</p></div><div class="tile"><h3>Motion presets</h3><p>Wiggle, float, pendulum and bounce expressions with sliders, plus text animations by letter, word or line, and one-click key easing.</p></div><div class="tile"><h3>Beat sync</h3><p>Marks every beat in a track and lines your cuts up with it.</p></div><div class="tile"><h3>Audio</h3><p>Split clips, cut dead air out of talking footage, and clean up noise, rumble and loudness.</p></div><div class="tile"><h3>Export and safe zone</h3><p>Reformat a comp to 9:16, 4:5, 1:1 or 16:9, send it to Media Encoder or the render queue, and check your framing against a phone-app overlay.</p></div></div>
+</div></section>
+
+<section id="install"><div class="wrap">
+<h2>Install in a minute</h2>
+<p class="muted">Works on Windows and Mac with After Effects 2019 (16.0) or newer.</p>
+<ol class="steps">
+<li><div><strong>Download the file.</strong> Use the button at the top of this page. You’ll get VKTools.zxp.</div></li>
+<li><div><strong>Open it with a ZXP installer.</strong> Drag the file into aescripts ZXP Installer or Anastasiy’s Extension Manager.</div></li>
+<li><div><strong>Restart After Effects.</strong> Then choose Window, Extensions, VK Tools.</div></li>
+<li><div><strong>Let the first launch finish.</strong> VK Tools sets up its AI tools (about 2 GB). Keep the panel open until the Tools tab says it’s done. If it stops, press Try again.</div></li>
+</ol>
+</div></section>
+
+<section id="changelog"><div class="wrap">
+<h2>What’s new</h2>
+<div class="log">
+<div><h3>1.14.3</h3><ul><li>Search now shows your installed version. Type “version” in the search box.</li></ul></div>
+<div><h3>1.14.1</h3><ul><li>Fixed the panel not loading its After Effects side, which broke safe zone, Flow change and Motion tools.</li><li>If loading ever fails again, the panel now shows the reason.</li></ul></div>
+<div><h3>1.14.0</h3><ul><li>Safe zone now shows a phone-app overlay with unsafe areas tinted red.</li><li>Flow graph can ease every keyframe on a selected layer, or just one property.</li><li>Cleaner, flatter buttons.</li></ul></div>
+<div><h3>1.13.0</h3><ul><li>New look, rebuilt Flow graph with live preview, and new Motion and Export pages.</li><li>Audio page gained Split, Silence and Clean tabs.</li><li>Daily goal and streak in Session.</li></ul></div>
+<div><h3>1.12.0</h3><ul><li>Smoother headbop around the ear, neck and jaw, and more reliable face tracking.</li><li>Cutout quality setting: Best or Fast.</li></ul></div>
+</div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+<h2>Questions</h2>
+<details><summary>Does it update itself?</summary><p>Yes. When you open the panel it checks for a newer version and installs it. You only download the file once.</p></details>
+<details><summary>Does anything leave my computer?</summary><p>The AI tools (Whisper, cutout models, Demucs) run locally. The panel only connects to check for updates and to download its tools on first launch.</p></details>
+<details><summary>What is the 2 GB download?</summary><p>A private Python install, Whisper, Demucs and FFmpeg, stored in your user folder (%APPDATA%\VKTools on Windows, Application Support on Mac). Nothing is installed system-wide.</p></details>
+<details><summary>The panel doesn’t show up.</summary><p>Restart After Effects after installing, then look under Window, Extensions. If it still isn’t there, reinstall with a ZXP installer and ask in the Discord below.</p></details>
+<details><summary>How do I find my version?</summary><p>Open the panel’s search with the magnifier or the / key and type “version”.</p></details>
+</div></section>
+
+<section class="community"><div class="wrap">
+<h2>Join the community</h2>
+<p class="muted">Ask questions, share edits made with VK Tools and see what’s coming next.</p>
+<a class="btn" href="https://discord.gg/y9fRTjeCNc">Join the Discord</a>
+</div></section>
 </main>
+
+<footer>VK Tools by Velokyn <span id="v2"></span></footer>
+
 <script>
-fetch('version.json?t=' + Date.now()).then(function (r) { return r.json(); })
-  .then(function (d) { document.getElementById('v').textContent = 'Version ' + d.version; })
-  .catch(function () {});
+fetch('version.json?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (d) {
+  document.getElementById('v').textContent = 'Latest version ' + d.version;
+  document.getElementById('v2').textContent = '(v' + d.version + ')';
+}).catch(function () { document.getElementById('v').textContent = ''; });
+
+(function(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var hero=document.querySelector('.hero'),t=document.getElementById('tilt'),tx=0,ty=0,cx=0,cy=0;
+  hero.addEventListener('mousemove',function(e){
+    var r=hero.getBoundingClientRect(),b=t.getBoundingClientRect();
+    hero.style.setProperty('--hx',(e.clientX-r.left)+'px');hero.style.setProperty('--hy',(e.clientY-r.top)+'px');
+    var nx=(e.clientX-(b.left+b.width/2))/(r.width/2),ny=(e.clientY-(b.top+b.height/2))/(r.height/2);
+    tx=Math.max(-1,Math.min(1,nx))*14;ty=Math.max(-1,Math.min(1,ny))*-10;
+    t.style.setProperty('--gx',(50+nx*40)+'%');t.style.setProperty('--gy',(40+ny*40)+'%');
+  });
+  hero.addEventListener('mouseleave',function(){tx=0;ty=0});
+  (function loop(){cx+=(tx-cx)*.12;cy+=(ty-cy)*.12;t.style.transform='rotateY('+cx+'deg) rotateX('+cy+'deg)';requestAnimationFrame(loop)})();
+  document.querySelectorAll('.tile').forEach(function(el){el.addEventListener('mousemove',function(e){var r=el.getBoundingClientRect();el.style.setProperty('--mx',(e.clientX-r.left)+'px');el.style.setProperty('--my',(e.clientY-r.top)+'px')})});
+})();
 </script>
 </body>
 </html>
