@@ -39,11 +39,15 @@
   range.onchange = () => { vol = +range.value; try { localStorage.setItem('vk_vol', vol); } catch (e) {} note(659, .2, .09); };
 
   /* ----- search ----- */
-  let VER = '';
-  try {
-    const dir = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/[^\/]*$/, '');
-    VER = JSON.parse(require('fs').readFileSync(require('path').join(dir, 'version.json'), 'utf8')).version || '';
-  } catch (e) {}
+  // The installed version: version.json next to this page, or the After Effects side if that can't be read.
+  const verNow = () => {
+    let v = '';
+    try {
+      const dir = window.VK_ROOT || decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/[^\/]*$/, '');
+      v = JSON.parse(require('fs').readFileSync(require('path').join(dir, 'version.json'), 'utf8')).version || '';
+    } catch (e) {}
+    return v || window.vkHostVersion || '';
+  };
   const box = document.getElementById('find'), q = document.getElementById('findQ'), out = document.getElementById('findOut');
   const items = () => {
     const list = [];
@@ -59,7 +63,8 @@
         list.push({ name, more: small ? small.textContent : '', where: page + (pane ? ', ' + pane.dataset.tab : ''), sec: sec.id, tab: pane && pane.dataset.tab, el });
       });
     });
-    if (VER) list.push({ name: 'VK Tools version ' + VER, more: 'version about update installed build', where: 'Installed', sec: 'home', ver: true });
+    const v = verNow(), h = window.vkHostVersion;
+    list.unshift({ name: 'VK Tools version ' + (v || 'unknown'), more: 'version about update installed build' + (h && h !== 'none' && v && h !== v ? ' After Effects side ' + h : ''), where: 'Installed' + (h && h !== 'none' && v && h !== v ? ' (After Effects side ' + h + ')' : ''), sec: 'home', ver: true });
     return list;
   };
   let hits = [], sel = 0;
@@ -68,6 +73,7 @@
   const close = () => box.classList.remove('show');
   const jump = x => {
     if (!x) return;
+    if (x.ver) return toast(x.name + (x.where.indexOf('side') > 0 ? ' ' + x.where.replace('Installed ', '') : ''), 5000);
     close(); go(x.sec); if (x.tab) window.vkTab(x.sec, x.tab);
     if (!x.el) return;
     setTimeout(() => { x.el.scrollIntoView({ block: 'center' }); x.el.classList.add('found'); setTimeout(() => x.el.classList.remove('found'), 1800); }, 60);

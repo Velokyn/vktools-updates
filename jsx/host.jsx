@@ -1,4 +1,4 @@
-var VK_VERSION = "1.17.1";
+var VK_VERSION = "1.17.3";
 function vk_version() { return VK_VERSION; }
 function vk_comp() { var c = app.project.activeItem; return (c && c instanceof CompItem) ? c : null; }
 function vk_compName() { var c = vk_comp(); return c ? c.name : ""; }
