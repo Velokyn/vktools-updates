@@ -1,4 +1,4 @@
-var VK_VERSION = "1.17.0";
+var VK_VERSION = "1.17.1";
 function vk_version() { return VK_VERSION; }
 function vk_comp() { var c = app.project.activeItem; return (c && c instanceof CompItem) ? c : null; }
 function vk_compName() { var c = vk_comp(); return c ? c.name : ""; }
@@ -93,7 +93,7 @@ function vk_applyEase(x1, y1, x2, y2) {
 function vk_addSubs(json, optsJson) {
   var c = vk_comp(); if (!c) return "Open a comp first.";
   var caps = eval("(" + json + ")"), o = typeof optsJson === "number" ? { size: optsJson } : (optsJson ? eval("(" + optsJson + ")") : {});
-  var size = o.size || 80, place = o.place || "keep", ffx = o.ffx || [], src = c.selectedLayers[0], an = o.anim && o.anim.on ? o.anim : null, animBad = 0;
+  var size = o.size || 80, place = o.place || "keep", ffx = o.ffx || [], src = c.selectedLayers[0], an = o.anim && o.anim.on ? o.anim : null, animBad = 0, animErr = "", invBad = 0;
   var off = o.test ? c.time : (src ? src.startTime : 0), t0 = c.time, i, j, made = 0, bad = 0, note = "", cache = {}, tpl = null;
   app.beginUndoGroup("VK Subtitles");
   app.beginSuppressDialogs();
@@ -111,8 +111,8 @@ function vk_addSubs(json, optsJson) {
       l.name = o.test ? "VK test caption" : "SUB " + (i + 1);
       var list = /\.ffx$/i.test(f) ? [f].concat(ffx) : ffx;
       if (list.length) bad += vk_applyFFX(c, l, list, cap.t);
-      if (o.invert) { try { l.blendingMode = BlendingMode.DIFFERENCE; } catch (e3) {} }
-      if (an) { try { vk_animText(l, an.kind, an.by, Math.min(an.secs, (l.outPoint - l.inPoint) * 0.8), an.order, an.out); } catch (e4) { animBad++; } }
+      if (o.invert) { try { l.blendingMode = BlendingMode.DIFFERENCE; } catch (e3) { invBad++; } }
+      if (an) { try { vk_animText(l, an.kind, an.by, Math.min(an.secs, (l.outPoint - l.inPoint) * 0.8), an.order, an.out); } catch (e4) { animBad++; if (!animErr) animErr = e4.toString(); } }
       made++;
     }
   } catch (e) { note += ". Stopped early: " + e.toString(); }
@@ -121,7 +121,7 @@ function vk_addSubs(json, optsJson) {
   app.endSuppressDialogs(false);
   app.endUndoGroup();
   if (o.test) return made ? "Test caption added at the playhead" + note : "Test failed" + note;
-  return "Added " + made + " subtitle layers" + (bad ? ", " + bad + " FFX couldn't be applied" : "") + (animBad ? ", " + animBad + " reveals couldn't be added" : "") + note;
+  return "Added " + made + " subtitle layers" + (bad ? ", " + bad + " FFX couldn't be applied" : "") + (animBad ? ", " + animBad + " reveals couldn't be added (" + animErr + ")" : "") + (invBad ? ", inverted text couldn't be applied" : "") + note;
 }
 
 function vk_plainSub(c, cap, off, size, o) {
@@ -865,29 +865,41 @@ function vk_keys(act) {
 }
 
 function vk_animText(L, kind, by, secs, order, out) {
-  var anims = L.property("ADBE Text Properties").property("ADBE Text Animators"), k;
-  for (k = anims.numProperties; k >= 1; k--) { try { if (anims.property(k).name.indexOf("VK ") === 0) anims.property(k).remove(); } catch (e00) {} }
-  var an = anims.addProperty("ADBE Text Animator");
-  an.name = "VK " + kind;
-  var pr = an.property("ADBE Text Animator Properties");
-  if (kind === "pop") pr.addProperty("ADBE Text Scale 3D").setValue([0, 0, 0]);
-  if (kind === "rise") pr.addProperty("ADBE Text Position 3D").setValue([0, 70, 0]);
-  if (kind === "drop") pr.addProperty("ADBE Text Position 3D").setValue([0, -70, 0]);
-  pr.addProperty("ADBE Text Opacity").setValue(0);
-  var rs = an.property("ADBE Text Selectors").property(1);
-  var adv = null; try { adv = rs.property("ADBE Text Range Advanced"); } catch (e0) {}
-  var ty = vk_pick(rs, ["ADBE Text Range Type2"]) || (adv ? vk_pick(adv, ["ADBE Text Range Type2"]) : null); if (ty) try { ty.setValue(by); } catch (e1) {}
-  if (kind === "type") { var sm = vk_pick(rs, ["ADBE Text Selector Smoothness"]) || (adv ? vk_pick(adv, ["ADBE Text Selector Smoothness"]) : null); if (sm) try { sm.setValue(0); } catch (e2) {} }
-  if (order === "rand") { var rn = vk_pick(rs, ["ADBE Text Randomize Order"]) || (adv ? vk_pick(adv, ["ADBE Text Randomize Order"]) : null); if (rn) try { rn.setValue(1); } catch (e5) {} }
-  var t0 = L.inPoint, st = vk_pick(rs, ["ADBE Text Percent Start", "ADBE Text Index Start", "Start"]);
-  if (!st) throw "Could not find the text range selector.";
-  var en = order === "back" ? vk_pick(rs, ["ADBE Text Percent End", "ADBE Text Index End", "End"]) : null;
-  if (en) { en.setValueAtTime(t0, 100); en.setValueAtTime(t0 + secs, 0); }
-  else { st.setValueAtTime(t0, 0); st.setValueAtTime(t0 + secs, 100); }
-  if (out === "fade") {
-    var op = L.property("ADBE Transform Group").property("ADBE Opacity");
-    if (!op.numKeys && !op.expression) { var fd = Math.min(0.15, (L.outPoint - L.inPoint) / 3), ov = op.value; op.setValueAtTime(L.outPoint - fd, ov); op.setValueAtTime(L.outPoint, 0); }
-  }
+  var step = "start";
+  try {
+    step = "animators";
+    var anims = L.property("ADBE Text Properties").property("ADBE Text Animators"), k;
+    for (k = anims.numProperties; k >= 1; k--) { try { if (anims.property(k).name.indexOf("VK ") === 0) anims.property(k).remove(); } catch (e00) {} }
+    step = "add animator";
+    var an = anims.addProperty("ADBE Text Animator");
+    an.name = "VK " + kind;
+    step = "animator properties";
+    var pr = an.property("ADBE Text Animator Properties");
+    if (kind === "pop") pr.addProperty("ADBE Text Scale 3D").setValue([0, 0, 0]);
+    if (kind === "rise") pr.addProperty("ADBE Text Position 3D").setValue([0, 70, 0]);
+    if (kind === "drop") pr.addProperty("ADBE Text Position 3D").setValue([0, -70, 0]);
+    pr.addProperty("ADBE Text Opacity").setValue(0);
+    step = "range selector";
+    var sels = an.property("ADBE Text Selectors");
+    if (!sels.numProperties) sels.addProperty("ADBE Text Selector");
+    var rs = sels.property(1);
+    step = "selector settings";
+    var adv = null; try { adv = rs.property("ADBE Text Range Advanced"); } catch (e0) {}
+    var ty = vk_pick(rs, ["ADBE Text Range Type2"]) || (adv ? vk_pick(adv, ["ADBE Text Range Type2"]) : null); if (ty) try { ty.setValue(by); } catch (e1) {}
+    if (kind === "type") { var sm = vk_pick(rs, ["ADBE Text Selector Smoothness"]) || (adv ? vk_pick(adv, ["ADBE Text Selector Smoothness"]) : null); if (sm) try { sm.setValue(0); } catch (e2) {} }
+    if (order === "rand") { var rn = vk_pick(rs, ["ADBE Text Randomize Order"]) || (adv ? vk_pick(adv, ["ADBE Text Randomize Order"]) : null); if (rn) try { rn.setValue(1); } catch (e5) {} }
+    step = "keyframes";
+    var t0 = L.inPoint, st = vk_pick(rs, ["ADBE Text Percent Start", "ADBE Text Index Start", "Start"]);
+    if (!st) throw "Could not find the text range selector.";
+    var en = order === "back" ? vk_pick(rs, ["ADBE Text Percent End", "ADBE Text Index End", "End"]) : null;
+    if (en) { en.setValueAtTime(t0, 100); en.setValueAtTime(t0 + secs, 0); }
+    else { st.setValueAtTime(t0, 0); st.setValueAtTime(t0 + secs, 100); }
+    step = "fade out";
+    if (out === "fade") {
+      var op = L.property("ADBE Transform Group").property("ADBE Opacity");
+      if (!op.numKeys && !op.expression) { var fd = Math.min(0.15, (L.outPoint - L.inPoint) / 3), ov = op.value; op.setValueAtTime(L.outPoint - fd, ov); op.setValueAtTime(L.outPoint, 0); }
+    }
+  } catch (eA) { throw "[" + step + "] " + eA.toString(); }
 }
 function vk_textAnim(kind, by, secs, order, out) {
   var c = vk_comp(); if (!c) return "Open a comp first.";

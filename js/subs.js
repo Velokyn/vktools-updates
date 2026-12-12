@@ -75,8 +75,10 @@
   ['rvSw', 'capInv', 'capStroke'].forEach(id => $(id).onclick = () => $(id).classList.toggle('on'));
   const anim = () => ({ on: true, kind: $('rvKind').value, by: +$('txBy').value || 1, secs: Math.max(0.1, +$('txLen').value || 0.4), order: $('rvOrder').value, out: $('rvOut').value });
   const animArgs = () => { const a = anim(); return `${esc(a.kind)}, ${a.by}, ${a.secs}, ${esc(a.order)}, ${esc(a.out)}`; };
-  $('rvNow').onclick = async () => { toast('Adding the reveal...', 0); toast(await jsx(`vk_animExisting(${animArgs()})`), 4000); };
-  $('rvSel').onclick = async () => toast(await jsx(`vk_textAnim(${animArgs()})`), 3800);
+  const STALE = 'After Effects is still running the old VK Tools script. Close and reopen After Effects, then try again.';
+  window.vkHostOk = async () => String(await jsx('typeof vk_animText')) === 'function';
+  $('rvNow').onclick = async () => { if (!await window.vkHostOk()) return toast(STALE, 8000); toast('Adding the reveal...', 0); toast(await jsx(`vk_animExisting(${animArgs()})`), 6000); };
+  $('rvSel').onclick = async () => { if (!await window.vkHostOk()) return toast(STALE, 8000); toast(await jsx(`vk_textAnim(${animArgs()})`), 6000); };
   ['input', 'change', 'click'].forEach(n => $('subs').addEventListener(n, () => setTimeout(summary)));
 
   /* ---------- FFX tab ---------- */

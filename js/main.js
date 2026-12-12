@@ -403,6 +403,7 @@ $('runSubs').onclick = async () => {
     }).filter(Boolean);
     if (window.vkCaps) window.vkCaps(caps);
     const opts = Object.assign(window.vkSubOpts ? window.vkSubOpts() : {}, { size: +$('wSize').value || 80 });
+    if (window.vkHostOk && (opts.invert || (opts.anim && opts.anim.on)) && !(await window.vkHostOk())) toast('After Effects is still running the old VK Tools script, so reveal and inverted text will be skipped. Close and reopen After Effects.', 8000);
     toast('Adding ' + caps.length + ' captions' + (opts.ffx && opts.ffx.length ? ' with your FFX' : '') + '...', 0);
     toast(await jsx(`vk_addSubs(${esc(JSON.stringify(caps))}, ${esc(JSON.stringify(opts))})`), 4500);
   } catch (e) { log('Subtitles failed: ' + e.message); }
