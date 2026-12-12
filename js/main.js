@@ -395,7 +395,7 @@ $('runSubs').onclick = async () => {
     const args = ['-m', 'whisper', f, '--model', $('wModel').value, '--output_format', 'srt', '--output_dir', out];
     if ($('wLang').value) args.push('--language', $('wLang').value);
     if (+$('wWords').value) args.push('--word_timestamps', 'True', '--max_words_per_line', $('wWords').value);
-    await run(args, 'Transcribing (first run downloads the model)');
+    await window.VKP.timed('subs', () => run(args, 'Transcribing (first run downloads the model)'));
     const srt = fs.readFileSync(path.join(out, path.parse(f).name + '.srt'), 'utf8');
     const caps = srt.trim().split(/\r?\n\r?\n/).map(b => {
       const l = b.split(/\r?\n/), m = (l[1] || '').split(' --> ');
@@ -510,7 +510,7 @@ document.querySelectorAll('[data-pup]').forEach(btn => btn.onclick = async () =>
         shoulders: +$('pupSh').value, style: $('pupStyle').value, cut: S.cutEngine, hands: $('pupHands').classList.contains('on') ? 1 : 0 })));
       extra.push(tmpOpts);
     }
-    try { await run([script, img, out, mode, $('pupNeck').value, ...extra], mode === 'headbop' ? 'Making headbop' : mode === 'background' ? 'Removing the character' : 'Building puppet'); }
+    try { const job = () => run([script, img, out, mode, $('pupNeck').value, ...extra], mode === 'headbop' ? 'Making headbop' : mode === 'background' ? 'Removing the character' : 'Building puppet'); await (mode === 'headbop' ? window.VKP.timed('bop', job) : job()); }
     finally { if (tmpOpts) try { fs.unlinkSync(tmpOpts); } catch (x) {} }
     pupOut = out; store('pupOut', out);
     const data = fs.readFileSync(path.join(out, 'puppet.json'), 'utf8');
