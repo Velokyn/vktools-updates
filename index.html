@@ -1,3 +1,28 @@
-<!doctype html><meta charset="utf-8">
-<body style="background:#111;color:#aaa;font:13px sans-serif;padding:20px">Checking for updates...
-<script src="js/updater.js"></script></body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VK Tools</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1c1610;color:#f1e4cc;font-family:system-ui,sans-serif;text-align:center}
+main{max-width:420px;padding:24px}
+h1{font-size:44px;margin:0 0 8px}
+a{display:inline-block;margin:20px 0;padding:14px 28px;border-radius:8px;background:#d9bd8b;color:#1c1610;font-weight:700;text-decoration:none}
+p{line-height:1.5;opacity:.85}
+</style>
+</head>
+<body>
+<main>
+<h1>VK Tools</h1>
+<p>After Effects extension by Velokyn<br><span id="v"></span></p>
+<a href="VKTools.zxp" download>Download VK Tools</a>
+<p>Install with a ZXP installer, restart After Effects, then open Window &gt; Extensions &gt; VK Tools. It updates itself after that.</p>
+</main>
+<script>
+fetch('version.json?t=' + Date.now()).then(function (r) { return r.json(); })
+  .then(function (d) { document.getElementById('v').textContent = 'Version ' + d.version; })
+  .catch(function () {});
+</script>
+</body>
+</html>
