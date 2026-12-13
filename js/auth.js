@@ -214,7 +214,10 @@
   window.VKAuth = {
     show,
     email: () => session && session.user && (!locked || manual) ? String(session.user.email || '').toLowerCase() : '',
-    token: () => session ? session.access_token : ''
+    token: () => session ? session.access_token : '',
+    id: () => session && session.user ? session.user.id : '',
+    sb: { url: URL_, key: KEY },        // public values only, used by the community page
+    refresh: () => refresh()
   };
   // Type gate (or login, password, signin) in the search box, then Enter
   document.addEventListener('keydown', e => {

@@ -1,4 +1,4 @@
-var VK_VERSION = "1.20.1";
+var VK_VERSION = "1.21.0";
 function vk_version() { return VK_VERSION; }
 function vk_comp() { var c = app.project.activeItem; return (c && c instanceof CompItem) ? c : null; }
 function vk_compName() { var c = vk_comp(); return c ? c.name : ""; }
@@ -86,11 +86,13 @@ function vk_easeTargets(c) {
 function vk_easePair(pr, k1, k2, x1, y1, x2, y2) {
   var dt = pr.keyTime(k2) - pr.keyTime(k1); if (dt <= 0) return false;
   var v1 = pr.keyValue(k1), v2 = pr.keyValue(k2);
+  /* Speeds in After Effects carry a sign: a value that drops (opacity 100 -> 0) needs a negative speed,
+     otherwise the curve comes out upside down. Only spatial paths (one ease for x/y/z) use the plain distance. */
   var n = pr.keyOutTemporalEase(k1).length, diffs = [], d;
   if (v1 instanceof Array) {
     if (n === 1) { var s = 0; for (d = 0; d < v1.length; d++) s += Math.pow(v2[d] - v1[d], 2); diffs.push(Math.sqrt(s)); }
-    else for (d = 0; d < n; d++) diffs.push(Math.abs(v2[d] - v1[d]));
-  } else diffs.push(Math.abs(v2 - v1));
+    else for (d = 0; d < n; d++) diffs.push(v2[d] - v1[d]);
+  } else diffs.push(v2 - v1);
   var outE = [], inE = [];
   var ix1 = Math.max(0.1, Math.min(100, x1 * 100)), ix2 = Math.max(0.1, Math.min(100, (1 - x2) * 100));
   for (var j = 0; j < n; j++) {
@@ -118,6 +120,27 @@ function vk_applyEase(x1, y1, x2, y2) {
   } finally { app.endUndoGroup(); }
   return done ? "Flow applied to " + done + " key pair(s) on " + props + " propert" + (props === 1 ? "y" : "ies")
     : "Select a layer with keyframes, or 2+ keyframes, first.";
+}
+
+/* ---------- Community downloads ---------- */
+function vk_importFile(p) {
+  try {
+    var f = new File(p); if (!f.exists) return "ERR:That file is gone. Download it again.";
+    app.beginUndoGroup("VK Community import");
+    app.project.importFile(new ImportOptions(f));
+    app.endUndoGroup();
+    return "Imported " + f.name + " into the project";
+  } catch (e) { try { app.endUndoGroup(); } catch (e2) {} return "ERR:" + e.toString(); }
+}
+function vk_applyFFXFile(p) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var f = new File(p); if (!f.exists) return "ERR:That file is gone. Download it again.";
+  var sel = c.selectedLayers, i, n = 0; if (!sel.length) return "Select a layer first.";
+  app.beginUndoGroup("VK Community preset");
+  try { for (i = 0; i < sel.length; i++) { sel[i].applyPreset(f); n++; } }
+  catch (e) { app.endUndoGroup(); return "ERR:" + e.toString(); }
+  app.endUndoGroup();
+  return "Preset applied to " + n + " layer" + (n === 1 ? "" : "s");
 }
 
 function vk_addSubs(json, optsJson) {
