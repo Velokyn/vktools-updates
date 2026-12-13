@@ -389,6 +389,29 @@ async function sourceFile() {
 }
 const srtTime = t => { const [h, m, s] = t.replace(',', '.').split(':'); return +h * 3600 + +m * 60 + parseFloat(s); };
 
+// Turn Whisper's words into captions of N words (0 = whole spoken line). Each caption keeps the time of every word (w).
+function buildCaps(res, per) {
+  const caps = [];
+  (res.segments || []).forEach(seg => {
+    const words = (seg.words || []).map(w => ({ t: String(w.word).trim(), s: +w.start, e: +w.end })).filter(w => w.t && isFinite(w.s) && isFinite(w.e));
+    if (!words.length) { const t = String(seg.text || '').trim(); if (t) caps.push({ s: +seg.start, e: +seg.end, t }); return; }
+    let line = [];
+    const flush = () => {
+      if (!line.length) return;
+      caps.push({ s: line[0].s, e: line[line.length - 1].e, t: line.map(w => w.t).join(' '), w: line.map(w => [w.s, w.e]) });
+      line = [];
+    };
+    words.forEach(w => {
+      // a long pause ends the caption so it doesn't hang on screen while nobody is talking
+      if (line.length && w.s - line[line.length - 1].e > 1.2) flush();
+      line.push(w);
+      if (per > 0 && line.length >= per) flush();
+    });
+    flush();
+  });
+  return caps;
+}
+
 $('runSubs').onclick = async () => {
   let audio = '', srtFile = '';
   try {
@@ -398,16 +421,12 @@ $('runSubs').onclick = async () => {
     const r = await jsx(`vk_compAudio(${esc(out)})`);
     if (!r || r.indexOf('OK:') !== 0) throw new Error(r && r.indexOf('ERR:') === 0 ? r.slice(4) : 'After Effects could not render the comp audio.');
     const cut = r.indexOf('|'), compId = +r.slice(3, cut), f = audio = r.slice(cut + 1);
-    srtFile = path.join(out, path.parse(f).name + '.srt');
-    const args = ['-m', 'whisper', f, '--model', $('wModel').value, '--output_format', 'srt', '--output_dir', out];
+    srtFile = path.join(out, path.parse(f).name + '.json');
+    // JSON (not SRT) so every word keeps the exact moment it was spoken
+    const args = ['-m', 'whisper', f, '--model', $('wModel').value, '--output_format', 'json', '--output_dir', out, '--word_timestamps', 'True'];
     if ($('wLang').value) args.push('--language', $('wLang').value);
-    if (+$('wWords').value) args.push('--word_timestamps', 'True', '--max_words_per_line', $('wWords').value);
     await window.VKP.timed('subs', () => run(args, 'Transcribing (first run downloads the model)'));
-    const srt = fs.readFileSync(srtFile, 'utf8');
-    const caps = srt.trim().split(/\r?\n\r?\n/).map(b => {
-      const l = b.split(/\r?\n/), m = (l[1] || '').split(' --> ');
-      return m.length === 2 ? { s: srtTime(m[0]), e: srtTime(m[1]), t: l.slice(2).join(' ') } : null;
-    }).filter(Boolean);
+    const caps = buildCaps(JSON.parse(fs.readFileSync(srtFile, 'utf8')), +$('wWords').value);
     if (window.vkCaps) window.vkCaps(caps);
     const opts = Object.assign(window.vkSubOpts ? window.vkSubOpts() : {}, { size: +$('wSize').value || 80, compId });
     if (window.vkHostOk && (opts.invert || (opts.anim && opts.anim.on)) && !(await window.vkHostOk())) toast('The After Effects side is out of date (has ' + window.vkHostVersion + ', needs ' + window.vkHostWant + '), so reveal and inverted text will be skipped. Close and reopen After Effects. ' + (window.vkHostMsg || ''), 15000);

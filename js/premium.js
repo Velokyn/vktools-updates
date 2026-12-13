@@ -78,6 +78,25 @@
     e.stopPropagation(); e.preventDefault(); e.target.value = '';
     call('/dev', { password: m[1], amount: +m[2] }).then(d => toast('You now have ' + d.credits + ' credits', 4000), x => toast('Error: ' + x.message, 4000));
   }, true);
+  // Owner command in the search box: give AMOUNT (to yourself) or give someone@gmail.com AMOUNT, then Enter.
+  // Only shows up for the owner account, and the server checks the sign-in again before it adds anything.
+  const OWNER = 'velokyn.vxd@gmail.com';
+  document.addEventListener('keydown', e => {
+    if (e.target.id !== 'findQ' || e.key !== 'Enter' || !/^\s*give\s/i.test(e.target.value)) return;
+    const me = window.VKAuth ? window.VKAuth.email() : '';
+    if (me !== OWNER) return;   // anyone else: it's just a normal search
+    e.stopPropagation(); e.preventDefault();
+    const m = e.target.value.trim().match(/^give\s+(?:(\S+@\S+\.\S+)\s+)?(\d{1,7})$/i);
+    if (!m) return toast('Type give 50 for yourself, or give name@gmail.com 50', 5000);
+    const to = (m[1] || OWNER).toLowerCase(), amount = +m[2];
+    if (!amount) return toast('Amount must be more than 0', 3000);
+    e.target.value = '';
+    toast('Giving ' + amount + ' credits to ' + to + '...', 0);
+    fetch(API + '/grant', { method: 'POST', body: JSON.stringify({ token: window.VKAuth.token(), email: to, amount }) })   // same plain-text style as the other calls, so no CORS preflight
+      .then(r => r.json().catch(() => ({})).then(d => { if (!r.ok) throw new Error(d.error || 'Server said ' + r.status); return d; }))
+      .then(d => { toast(to + ' now has ' + d.credits + ' credits', 5000); if (to === OWNER) call('/me').catch(() => {}); })
+      .catch(x => toast('Error: ' + (x.message === 'Failed to fetch' ? 'Can\'t reach the credits server.' : x.message), 6000));
+  }, true);
   // refresh the balance when coming back from the shop
   window.addEventListener('focus', () => call('/me').catch(() => {}));
   call('/me').catch(() => {});

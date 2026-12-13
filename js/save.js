@@ -1,7 +1,7 @@
 // Remembers choices between sessions, and a few small extras.
 (function () {
   const ids = ['wModel', 'wLang', 'wWords', 'wSize', 'dMode', 'sens', 'gap', 'bpm', 'skip', 'jStyle', 'jEnd', 'pupStr', 'pupSh', 'pupSide', 'pupStyle', 'pupSway', 'pupNeck', 'notes', 'sAccent', 'siT', 'siD', 'siP', 'clLevel', 'txBy', 'txLen', 'txTo', 'ctLen', 'rvKind', 'rvOver', 'rvOrder', 'rvOut', 'capPlace', 'capH', 'capNudge', 'capCase', 'capTrack', 'capColor', 'szMode', 'goalSel'];
-  const switches = ['pupHands', 'pupPlace', 'clRumble', 'clNorm', 'rvSw', 'capInv', 'capStroke'];
+  const switches = ['pupHands', 'pupPlace', 'clRumble', 'clNorm', 'rvSw', 'rvSync', 'capInv', 'capStroke'];
   const el = id => document.getElementById(id);
   const saved = store('ui') || {}, defaults = {};
   ids.forEach(id => {

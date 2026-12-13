@@ -2,7 +2,7 @@
 window.VK_ROOT = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/[^\/]*$/, '');
 // Load the After Effects side (jsx/host.jsx) and check that it really loaded. If it didn't, say why.
 (function () {
-  const cs = new CSInterface(), want = '1.19.0', file = window.VK_ROOT + '/jsx/host.jsx';
+  const cs = new CSInterface(), want = '1.20.1', file = window.VK_ROOT + '/jsx/host.jsx';
   const run = code => new Promise(r => cs.evalScript(code, r));
   const version = () => run('typeof vk_version === "function" ? vk_version() : "none"');
   const viaFile = () => run('(function(){try{$.evalFile(' + JSON.stringify(file) + ');return "ok"}catch(e){return "ERR "+e.message+" (line "+e.line+")"}})()');

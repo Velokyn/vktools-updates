@@ -334,6 +334,7 @@ section.on h2{animation:none}
   <div class="pane" data-tab="Reveal">
   <div class="card">
     <div class="set"><div>Animate every caption<div class="stat">Each caption reveals itself as it appears, added while the subtitles are made.</div></div><button class="sw on" id="rvSw" aria-label="Animate every caption"></button></div>
+    <div class="set"><div>Match the voice<div class="stat">Each word (or letter) appears at the moment it is spoken. Reveal time then only sets how soft each entrance is.</div></div><button class="sw on" id="rvSync" aria-label="Match the voice"></button></div>
     <label style="margin-top:8px">Animation</label>
     <select id="rvKind"><option value="type">Type on (crisp, one by one)</option><option value="fade">Soft fade in</option><option value="pop">Pop in</option><option value="rise">Rise in</option><option value="drop">Drop in</option></select>
     <div class="row"><div><label>Reveal by</label><select id="txBy"><option value="1">Letters</option><option value="3">Words</option><option value="4">Lines</option></select></div>
@@ -341,7 +342,7 @@ section.on h2{animation:none}
     <div class="row"><div><label>Reveal time (seconds)</label><input type="number" id="txLen" value="0.6" min="0.1" step="0.1"></div>
     <div><label>Exit</label><select id="rvOut"><option value="none">None</option><option value="fade" selected>Fade out</option><option value="fadeup">Fade out and drift up</option></select></div></div>
     <div class="row"><div><label>Overlap next caption (seconds)</label><input type="number" id="rvOver" value="0.25" min="0" max="2" step="0.05"></div><div></div></div>
-    <div class="stat" style="margin-top:8px">Overlap keeps each caption on screen a little longer, so it fades out while the next one reveals. Smooth fades use easy ease. A reveal never takes longer than 80% of its caption.</div>
+    <div class="stat" style="margin-top:8px">Overlap keeps each caption on screen a little longer, so it fades out while the next one reveals. Smooth fades use easy ease. With Match the voice on, order is always first to last and it applies to new subtitles made from the Make tab (existing subtitles keep a timed reveal).</div>
   </div>
   <div class="row" style="margin:8px 0 0"><button class="btn" id="rvNow">Add to subtitles in this comp</button><button class="btn" id="rvSel">Add to selected text</button></div>
   <button class="btn" style="width:100%;margin-top:6px" id="rvTest">Test at playhead</button>

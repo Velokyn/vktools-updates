@@ -11,7 +11,7 @@
   function summary() {
     const parts = [], n = ffxOn().length, tpl = T.on && T.path;
     if (tpl) parts.push('text from ' + base(T.path) + (T.pick ? ' (' + T.pick.n + ')' : ''));
-    if (on('rvSw')) parts.push({ type: 'type on', fade: 'soft fade', pop: 'pop in', rise: 'rise in', drop: 'drop in' }[$('rvKind').value] + ' by ' + { 1: 'letter', 3: 'word', 4: 'line' }[$('txBy').value]);
+    if (on('rvSw')) parts.push({ type: 'type on', fade: 'soft fade', pop: 'pop in', rise: 'rise in', drop: 'drop in' }[$('rvKind').value] + ' by ' + { 1: 'letter', 3: 'word', 4: 'line' }[$('txBy').value] + (on('rvSync') ? ', timed to the voice' : ''));
     if (on('capInv')) parts.push('inverted');
     if (n) parts.push(n + ' FFX on every caption');
     $('subSummary').textContent = parts.length ? 'Style: ' + parts.join(' + ') : 'Style: plain text. Add a reveal in Reveal, or your own text in Project.';
@@ -72,8 +72,8 @@
   ['tplTest', 'rvTest', 'lkTest'].forEach(id => $(id).onclick = testCaption);
 
   /* ---------- Reveal + Style tabs ---------- */
-  ['rvSw', 'capInv', 'capStroke'].forEach(id => $(id).onclick = () => $(id).classList.toggle('on'));
-  const anim = () => ({ on: true, kind: $('rvKind').value, by: +$('txBy').value || 1, secs: Math.max(0.1, +$('txLen').value || 0.6), order: $('rvOrder').value, out: $('rvOut').value, over: Math.max(0, +$('rvOver').value || 0), fade: Math.max(0.15, +$('rvOver').value || 0.25) });
+  ['rvSw', 'rvSync', 'capInv', 'capStroke'].forEach(id => $(id).onclick = () => $(id).classList.toggle('on'));
+  const anim = () => ({ on: true, kind: $('rvKind').value, by: +$('txBy').value || 1, secs: Math.max(0.1, +$('txLen').value || 0.6), order: $('rvOrder').value, out: $('rvOut').value, over: Math.max(0, +$('rvOver').value || 0), fade: Math.max(0.15, +$('rvOver').value || 0.25), sync: on('rvSync') });
   const animArgs = () => { const a = anim(); return `${esc(a.kind)}, ${a.by}, ${a.secs}, ${esc(a.order)}, ${esc(a.out)}, ${a.fade}`; };
   const STALE = () => 'The After Effects side is out of date (has ' + window.vkHostVersion + ', needs ' + window.vkHostWant + '). Close and reopen After Effects. ' + (window.vkHostMsg || '');
   window.vkHostOk = async () => String(await jsx('typeof vk_animText')) === 'function';

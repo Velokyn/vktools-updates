@@ -1,4 +1,4 @@
-var VK_VERSION = "1.19.0";
+var VK_VERSION = "1.20.1";
 function vk_version() { return VK_VERSION; }
 function vk_comp() { var c = app.project.activeItem; return (c && c instanceof CompItem) ? c : null; }
 function vk_compName() { var c = vk_comp(); return c ? c.name : ""; }
@@ -148,7 +148,7 @@ function vk_addSubs(json, optsJson) {
       var list = /\.ffx$/i.test(f) ? [f].concat(ffx) : ffx;
       if (list.length) bad += vk_applyFFX(c, l, list, cap.t);
       if (o.invert) { try { l.blendingMode = BlendingMode.DIFFERENCE; } catch (e3) { invBad++; } }
-      if (an) { try { vk_animText(l, an.kind, an.by, Math.min(an.secs, spanLen * 0.8), an.order, an.out, an.fade); } catch (e4) { animBad++; if (!animErr) animErr = e4.toString(); } }
+      if (an) { try { vk_animText(l, an.kind, an.by, Math.min(an.secs, spanLen * 0.8), an.order, an.out, an.fade, (an.sync && cap.w) ? vk_unitTimes(cap.t, cap.w, an.by, off, cap.s, cap.e, an.secs) : null); } catch (e4) { animBad++; if (!animErr) animErr = e4.toString(); } }
       made++;
     }
   } catch (e) { note += ". Stopped early: " + e.toString(); }
@@ -900,7 +900,51 @@ function vk_keys(act) {
   return "Done on " + n + " propert" + (n > 1 ? "ies" : "y");
 }
 
-function vk_animText(L, kind, by, secs, order, out, fadeLen) {
+/* When each letter / word / line should appear, in comp time. words = [[start,end],...] in seconds of the audio, one per spoken word. */
+function vk_unitTimes(text, words, by, off, capS, capE, secs) {
+  var toks = String(text).match(/\S+/g) || [], n = toks.length, T = [], i, j, w;
+  var ws = [];
+  if (words && words.length === n) { for (i = 0; i < n; i++) ws.push([words[i][0], Math.max(words[i][1], words[i][0] + 0.05)]); }
+  else { var span = Math.max(0.2, capE - capS); for (i = 0; i < n; i++) ws.push([capS + span * i / Math.max(1, n), capS + span * (i + 1) / Math.max(1, n)]); }
+  if (!n) return null;
+  var d = Math.max(0.06, Math.min(0.25, (secs || 0.6) * 0.3));
+  if (by === 4) T.push(off + ws[0][0]);
+  else if (by === 3) { for (i = 0; i < n; i++) T.push(off + ws[i][0]); }
+  else {
+    /* letters: spread each word's letters across the time it takes to say it */
+    var pos = 0, str = String(text), m, re = /\S+/g, wi = 0, last = off + ws[0][0];
+    while ((m = re.exec(str)) !== null) {
+      for (j = pos; j < m.index; j++) T.push(last);          /* spaces and line breaks */
+      w = ws[Math.min(n - 1, wi)]; wi++;
+      var len = m[0].length, dur = Math.max(0.05, (w[1] - w[0]) * 0.85);
+      for (j = 0; j < len; j++) T.push(off + w[0] + dur * j / len);
+      last = off + w[0] + dur;
+      pos = m.index + len;
+    }
+    for (j = pos; j < str.length; j++) T.push(last);
+  }
+  return { t: T, d: d };
+}
+
+/* Reveal driven by an expression selector: every unit's own time decides when it shows up, so nothing drifts away from the voice. */
+function vk_syncSelector(an, sync, by, kind) {
+  var sels = an.property("ADBE Text Selectors"), k;
+  for (k = sels.numProperties; k >= 1; k--) { try { sels.property(k).remove(); } catch (e0) {} }
+  var ex = sels.addProperty("ADBE Text Expressible Selector");
+  var amt = ex.property("ADBE Text Expressible Amount");
+  for (k = 1; k <= ex.numProperties; k++) {
+    var q = ex.property(k);
+    if (q.name === "Based On" || q.matchName === "ADBE Text Range Type2" || q.matchName === "ADBE Text Expressible Type") { try { q.setValue(by); } catch (e1) {} }
+  }
+  var arr = [], i; for (i = 0; i < sync.t.length; i++) arr.push(Math.round(sync.t[i] * 1000) / 1000);
+  var head = "var T=[" + arr.join(",") + "];var i=Math.min(Math.max(textIndex,1),T.length)-1;";
+  amt.expression = kind === "type"
+    ? head + "time>=T[i]?0:100;"
+    : head + "100-ease(time,T[i],T[i]+" + sync.d + ",0,100);";
+  return amt;
+}
+
+function vk_animText(L, kind, by, secs, order, out, fadeLen, sync) {
   var step = "start";
   try {
     step = "animators";
@@ -916,7 +960,13 @@ function vk_animText(L, kind, by, secs, order, out, fadeLen) {
     if (kind === "drop") pr.addProperty("ADBE Text Position 3D").setValue([0, -70, 0]);
     pr.addProperty("ADBE Text Opacity").setValue(0);
     step = "range selector";
-    var sels = an.property("ADBE Text Selectors");
+    var sels = an.property("ADBE Text Selectors"), synced = false;
+    if (sync && sync.t && sync.t.length) {
+      step = "speech sync";
+      try { vk_syncSelector(an, sync, by, kind); synced = true; } catch (eS) { synced = false; try { for (var q = sels.numProperties; q >= 1; q--) sels.property(q).remove(); } catch (eS2) {} }
+      step = "range selector";
+    }
+    if (!synced) {
     if (!sels.numProperties) sels.addProperty("ADBE Text Selector");
     var rs = sels.property(1);
     step = "selector settings";
@@ -931,6 +981,7 @@ function vk_animText(L, kind, by, secs, order, out, fadeLen) {
     if (en) { en.setValueAtTime(t0, 100); en.setValueAtTime(t0 + secs, 0); }
     else { st.setValueAtTime(t0, 0); st.setValueAtTime(t0 + secs, 100); }
     if (kind !== "type") { var ek = en || st; try { vk_easeKey(ek, 1); vk_easeKey(ek, 2); } catch (eE) {} }
+    }
     step = "fade out";
     if (out === "fade" || out === "fadeup") {
       var fd = Math.min(fadeLen > 0 ? fadeLen : 0.25, (L.outPoint - L.inPoint) / 2), tg = L.property("ADBE Transform Group");
