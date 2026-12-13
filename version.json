@@ -1,5 +1,5 @@
 {
-  "version": "1.18.0",
+  "version": "1.19.0",
   "files": [
     "app.html",
     "img/pfp_sepia.jpg",
@@ -7,6 +7,7 @@
     "img/safezone.png",
     "js/CSInterface.js",
     "js/root.js",
+    "js/auth.js",
     "js/main.js",
     "js/tabs.js",
     "js/extras.js",

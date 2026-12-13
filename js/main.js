@@ -390,23 +390,31 @@ async function sourceFile() {
 const srtTime = t => { const [h, m, s] = t.replace(',', '.').split(':'); return +h * 3600 + +m * 60 + parseFloat(s); };
 
 $('runSubs').onclick = async () => {
+  let audio = '', srtFile = '';
   try {
-    const { f, out } = await sourceFile();
+    const out = path.join(HOME, 'captions'); fs.mkdirSync(out, { recursive: true });
+    if (String(await jsx('typeof vk_compAudio')) !== 'function') throw new Error('Close and reopen After Effects to finish updating VK Tools.');
+    toast('Rendering the comp audio...', 0);
+    const r = await jsx(`vk_compAudio(${esc(out)})`);
+    if (!r || r.indexOf('OK:') !== 0) throw new Error(r && r.indexOf('ERR:') === 0 ? r.slice(4) : 'After Effects could not render the comp audio.');
+    const cut = r.indexOf('|'), compId = +r.slice(3, cut), f = audio = r.slice(cut + 1);
+    srtFile = path.join(out, path.parse(f).name + '.srt');
     const args = ['-m', 'whisper', f, '--model', $('wModel').value, '--output_format', 'srt', '--output_dir', out];
     if ($('wLang').value) args.push('--language', $('wLang').value);
     if (+$('wWords').value) args.push('--word_timestamps', 'True', '--max_words_per_line', $('wWords').value);
     await window.VKP.timed('subs', () => run(args, 'Transcribing (first run downloads the model)'));
-    const srt = fs.readFileSync(path.join(out, path.parse(f).name + '.srt'), 'utf8');
+    const srt = fs.readFileSync(srtFile, 'utf8');
     const caps = srt.trim().split(/\r?\n\r?\n/).map(b => {
       const l = b.split(/\r?\n/), m = (l[1] || '').split(' --> ');
       return m.length === 2 ? { s: srtTime(m[0]), e: srtTime(m[1]), t: l.slice(2).join(' ') } : null;
     }).filter(Boolean);
     if (window.vkCaps) window.vkCaps(caps);
-    const opts = Object.assign(window.vkSubOpts ? window.vkSubOpts() : {}, { size: +$('wSize').value || 80 });
+    const opts = Object.assign(window.vkSubOpts ? window.vkSubOpts() : {}, { size: +$('wSize').value || 80, compId });
     if (window.vkHostOk && (opts.invert || (opts.anim && opts.anim.on)) && !(await window.vkHostOk())) toast('The After Effects side is out of date (has ' + window.vkHostVersion + ', needs ' + window.vkHostWant + '), so reveal and inverted text will be skipped. Close and reopen After Effects. ' + (window.vkHostMsg || ''), 15000);
     toast('Adding ' + caps.length + ' captions' + (opts.ffx && opts.ffx.length ? ' with your FFX' : '') + '...', 0);
     toast(await jsx(`vk_addSubs(${esc(JSON.stringify(caps))}, ${esc(JSON.stringify(opts))})`), 4500);
   } catch (e) { log('Subtitles failed: ' + e.message); }
+  finally { [audio, srtFile].forEach(p => { try { if (p) fs.unlinkSync(p); } catch (e) {} }); }
 };
 
 $('runDemucs').onclick = async () => {

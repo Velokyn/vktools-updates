@@ -325,7 +325,7 @@ section.on h2{animation:none}
     <div><label>Language</label><select id="wLang"><option value="">Auto</option><option>en</option><option>pt</option><option>es</option><option>fr</option></select></div></div>
     <div class="row"><div><label>Words per caption</label><select id="wWords"><option>1</option><option selected>3</option><option>5</option><option value="0">Full lines</option></select></div>
     <div id="wSizeBox"><label>Font size</label><input type="number" id="wSize" value="80"></div></div>
-    <button class="btn main" style="width:100%" id="runSubs">Make subtitles from selected layer</button>
+    <button class="btn main" style="width:100%" id="runSubs">Make subtitles from this comp</button>
     <div class="stat" id="subSummary" style="margin-top:8px"></div>
   </div>
   <div class="stat">Runs Whisper on your computer. Nothing gets uploaded.</div>
@@ -611,6 +611,9 @@ section.on h2{animation:none}
     <div class="set"><div style="flex:1"><label>Status line</label><input type="text" id="rpcText"></div></div>
       </div>
   </div>
+<div class="pane" data-tab="Account">
+  <div class="card"><div class="set"><div>Signed in as<div class="stat" id="acctEmail">Accounts are not set up yet</div></div><button class="btn" id="signOut">Sign out</button></div></div>
+  </div>
 <div class="pane" data-tab="AI">
 <h3>AI tools</h3>
   <div class="card">
@@ -632,6 +635,7 @@ section.on h2{animation:none}
 <div id="find"><div class="inner"><div class="row"><input type="text" id="findQ" placeholder="Search, for example shake" aria-label="Search"><button class="btn" id="findClose" style="flex:0 0 auto">Close</button></div><div id="findOut"></div></div></div>
 <script src="js/CSInterface.js"></script>
 <script src="js/root.js"></script>
+<script src="js/auth.js"></script>
 <script src="js/main.js"></script>
 <script src="js/tabs.js"></script>
 <script src="js/extras.js"></script>

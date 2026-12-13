@@ -13,7 +13,7 @@
     key = crypto.createHash('sha1').update([os.hostname(), os.userInfo().username, mac].join('|')).digest('hex');
     try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, key); } catch (e) {}
   }
-  const buy = () => window.cep.util.openURLInDefaultBrowser('https://velokyn.com/?key=' + key + '#premium');
+  const buy = () => window.cep.util.openURLInDefaultBrowser('https://velokyn.com/?key=' + (window.VK_KEY || key) + '#premium');
   const coin = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.5 4.5-3.5 4.5L8.5 12z"/></svg>';
   const style = document.createElement('style');
   style.textContent = '.wallet{display:flex;align-items:center;gap:11px;margin-bottom:10px;padding:11px 12px;border:1px solid rgba(var(--rgb),.3);border-radius:14px;background:linear-gradient(110deg,rgba(var(--rgb),.16),rgba(var(--rgb),.04))}'
@@ -55,13 +55,14 @@
   }
   async function call(route, extra) {
     let r, d;
-    try { r = await fetch(API + route, { method: 'POST', body: JSON.stringify(Object.assign({ key }, extra)) }); d = await r.json(); }
+    try { r = await fetch(API + route, { method: 'POST', body: JSON.stringify(Object.assign({ key: window.VK_KEY || key }, extra)) }); d = await r.json(); }
     catch (e) { throw new Error('Can\'t reach the credits server. Check your internet.'); }
     if (!r.ok) throw new Error(d.error);
     paint(d);
     return d;
   }
   window.VKP = {
+    refresh: () => call('/me').catch(() => {}),
     async timed(type, job) {
       await call('/start', { type });
       let ok = false;

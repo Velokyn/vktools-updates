@@ -1,4 +1,4 @@
-var VK_VERSION = "1.18.0";
+var VK_VERSION = "1.19.0";
 function vk_version() { return VK_VERSION; }
 function vk_comp() { var c = app.project.activeItem; return (c && c instanceof CompItem) ? c : null; }
 function vk_compName() { var c = vk_comp(); return c ? c.name : ""; }
@@ -8,6 +8,36 @@ function vk_sourcePath() {
   var l = c.selectedLayers[0]; if (!l) return "ERR:Select a video or audio layer.";
   if (!l.source || !l.source.file) return "ERR:That layer isn't a file. Pick footage or audio.";
   return l.source.file.fsName;
+}
+
+/* Renders what the open comp sounds like, so captions match the finished edit. */
+function vk_compAudio(dir) {
+  var c = vk_comp(); if (!c) return "ERR:Open a comp first.";
+  var rq = app.project.renderQueue, i, heard = false, held = [], item = null, result = "";
+  for (i = 1; i <= c.numLayers; i++) if (c.layer(i).hasAudio && c.layer(i).audioEnabled) { heard = true; break; }
+  if (!heard) return "ERR:This comp has no sound to caption.";
+  if (rq.rendering) return "ERR:Wait for the current render to finish.";
+  try {
+    /* hold back anything else waiting in the Render Queue */
+    for (i = 1; i <= rq.numItems; i++) if (rq.item(i).status === RQItemStatus.QUEUED) { rq.item(i).render = false; held.push(rq.item(i)); }
+    item = rq.items.add(c);
+    item.timeSpanStart = 0; item.timeSpanDuration = c.duration;
+    var om = item.outputModule(1), list = om.templates, small = null;
+    for (i = 0; i < list.length; i++) if (/aiff|wav/i.test(list[i]) && list[i].indexOf("_HIDDEN") !== 0) { small = list[i]; break; }
+    if (small) om.applyTemplate(small);
+    else try { item.setSettings({ "Resolution": "Quarter" }); } catch (e1) {}
+    om = item.outputModule(1);
+    var ext = /\.[a-z0-9]+$/i.exec(om.file ? om.file.name : "");
+    var target = new File(dir + "/vk_comp_" + new Date().getTime() + (ext ? ext[0] : ".avi"));
+    om.file = target;
+    rq.render();
+    var made = item.outputModule(1).file;
+    result = made && made.exists ? "OK:" + c.id + "|" + made.fsName : "ERR:The audio render made no file.";
+  } catch (e) { result = "ERR:Audio render failed: " + e.toString(); }
+  try { if (item) item.remove(); } catch (e2) {}
+  for (i = 0; i < held.length; i++) try { held[i].render = true; } catch (e3) {}
+  try { c.openInViewer(); } catch (e4) {}
+  return result;
 }
 
 /* Can this property take a bezier ease? (skips paths, text, markers, etc.) */
@@ -91,9 +121,13 @@ function vk_applyEase(x1, y1, x2, y2) {
 }
 
 function vk_addSubs(json, optsJson) {
-  var c = vk_comp(); if (!c) return "Open a comp first.";
-  var caps = eval("(" + json + ")"), o = typeof optsJson === "number" ? { size: optsJson } : (optsJson ? eval("(" + optsJson + ")") : {});
-  var size = o.size || 80, place = o.place || "keep", ffx = o.ffx || [], src = c.selectedLayers[0], an = o.anim && o.anim.on ? o.anim : null, animBad = 0, animErr = "", invBad = 0;
+  var o = typeof optsJson === "number" ? { size: optsJson } : (optsJson ? eval("(" + optsJson + ")") : {});
+  var c = vk_comp(), n;
+  /* captions go into the comp that was transcribed, even if another one was opened meanwhile */
+  if (o.compId) { c = null; for (n = 1; n <= app.project.numItems; n++) if (app.project.item(n).id === o.compId) c = app.project.item(n); }
+  if (!c) return "Open a comp first.";
+  var caps = eval("(" + json + ")");
+  var size = o.size || 80, place = o.place || "keep", ffx = o.ffx || [], src = o.compId ? null : c.selectedLayers[0], an = o.anim && o.anim.on ? o.anim : null, animBad = 0, animErr = "", invBad = 0;
   var off = o.test ? c.time : (src ? src.startTime : 0), t0 = c.time, i, j, made = 0, bad = 0, note = "", cache = {}, tpl = null;
   app.beginUndoGroup("VK Subtitles");
   app.beginSuppressDialogs();
