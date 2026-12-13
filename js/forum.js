@@ -1,4 +1,5 @@
-// Community: an online forum inside the panel. Usernames, posts, replies, shared .aep / .ffx files and flow curves.
+// Community: an online forum inside the panel. Usernames, posts, replies, chat, shared .aep / .ffx files and flow curves.
+// The Discord bot keeps the posts, replies and chat in step with Discord (cogs/community.py).
 // Everything is stored on your Supabase project (see community.sql). Signed-in accounts only.
 // SAFETY: this panel can run Node, so nothing a person types is ever put into the page as HTML. Text goes in as text only.
 (function () {
@@ -7,9 +8,9 @@
   const OWNER = 'velokyn.vxd@gmail.com';
   const NAME_RE = /^[A-Za-z0-9_]{3,20}$/, RESERVED = /velokyn|^(vk|vktools|admin|administrator|mod|moderator|staff|support|official|owner)$/i;
   const MAX = 50 * 1024 * 1024;
-  const KIND = { chat: 'Chat', project: 'Project', ffx: 'FFX preset', flow: 'Flow curve' };
-  const FILTERS = [['', 'All'], ['chat', 'Chat'], ['project', 'Projects'], ['ffx', 'FFX'], ['flow', 'Curves']];
-  const SEL = 'id,kind,title,body,file_path,file_name,file_size,curve,downloads,reply_count,created_at,last_activity,user_id,profiles(username)';
+  const KIND = { chat: 'Chat', project: 'Project', ffx: 'FFX preset', flow: 'Flow curve', other: 'Preset post' };
+  const FILTERS = [['', 'All'], ['project', 'Projects'], ['ffx', 'FFX'], ['flow', 'Curves']];
+  const SEL = 'id,kind,title,body,file_path,file_name,file_size,curve,downloads,reply_count,created_at,last_activity,user_id,author_name,discord_url,profiles(username)';
 
   /* ---------- tiny helpers ---------- */
   const h = (tag, props, ...kids) => {
@@ -32,7 +33,7 @@
   const A = () => window.VKAuth;
   const signedIn = () => !!(A() && A().token());
   const isOwner = () => A() && A().email() === OWNER;
-  const nameOf = p => '@' + ((p && p.profiles && p.profiles.username) || 'deleted');
+  const nameOf = p => p && p.profiles && p.profiles.username ? '@' + p.profiles.username : p && p.author_name ? p.author_name + ' (Discord)' : '@deleted';
   const say = msg => { try { toast(msg, 4000); } catch (e) {} };
 
   /* ---------- talking to Supabase ---------- */
@@ -57,7 +58,7 @@
 
   /* ---------- state ---------- */
   let me = null, kind = '', query = '', openId = null, posts = [], busy = false;
-  const panes = { browse: sec.querySelector('[data-tab=Browse]'), post: sec.querySelector('[data-tab="New post"]'), me: sec.querySelector('[data-tab=Profile]') };
+  const panes = { browse: sec.querySelector('[data-tab=Browse]'), post: sec.querySelector('[data-tab="New post"]'), me: sec.querySelector('[data-tab=Profile]'), chat: sec.querySelector('[data-tab=Chat]') };
   const css = h('style', null, `
 #community .cmChips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
 #community .cmChip{border:1px solid var(--line);border-radius:20px;background:none;color:var(--muted);padding:3px 11px;cursor:pointer;font:inherit}
@@ -77,7 +78,8 @@
 #community textarea{width:100%;min-height:70px;resize:vertical;background:#0d0806;color:var(--cream);border:1px solid var(--line);border-radius:6px;padding:7px;font:inherit}
 #community .cmDel{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:10.5px;text-decoration:underline}
 #community .cmEmpty{padding:18px 6px;text-align:center;color:var(--muted)}
-#community .cmWarn{color:var(--muted);font-size:10.5px;margin-top:6px}`);
+#community .cmWarn{color:var(--muted);font-size:10.5px;margin-top:6px}
+#community .cmChat{height:min(52vh,460px);overflow-y:auto}`);
   document.head.appendChild(css);
 
   /* ---------- username ---------- */
@@ -155,6 +157,7 @@
   async function drawThread(pane) {
     const p = posts.find(q => q.id === openId) || (await rest('posts?id=eq.' + openId + '&select=' + SEL) || [])[0];
     if (!p) { openId = null; return drawBrowse(); }
+    if (!posts.some(q => q.id === p.id)) posts.push(p);
     const mine = p.user_id === A().id();
     const wrap = h('div');
     wrap.append(h('button', { class: 'btn', type: 'button', onclick: () => { openId = null; drawBrowse(); loadList(); } }, '‹ Back'));
@@ -200,6 +203,7 @@
         openId = null; say('Post deleted'); loadList(); drawBrowse();
       } catch (e) { say(e.message); }
     } }, 'Delete post'));
+    if (/^https:\/\/discord\.com\/channels\/\d+\/\d+$/.test(p.discord_url || '')) card.append(h('button', { class: 'btn', type: 'button', style: 'margin:6px 8px 0 0', onclick: () => window.cep.util.openURLInDefaultBrowser(p.discord_url) }, 'Open on Discord'));
     wrap.append(card);
     const rl = h('div', { class: 'card' }, h('b', null, 'Replies'), h('div', { id: 'cmReplies' }, h('div', { class: 'cmEmpty' }, 'Loading...')));
     const box = h('textarea', { maxlength: 2000, placeholder: 'Write a reply', 'aria-label': 'Reply' });
@@ -215,7 +219,7 @@
   async function loadReplies(p) {
     const box = document.getElementById('cmReplies'); if (!box) return;
     try {
-      const rows = (await rest('replies?post_id=eq.' + p.id + '&select=id,body,created_at,user_id,profiles(username)&order=created_at.asc&limit=300')) || [];
+      const rows = (await rest('replies?post_id=eq.' + p.id + '&select=id,body,created_at,user_id,author_name,profiles(username)&order=created_at.asc&limit=300')) || [];
       clear(box);
       if (!rows.length) return box.append(h('div', { class: 'cmEmpty' }, 'No replies yet.'));
       rows.forEach(r => box.append(h('div', { class: 'cmReply' },
@@ -244,7 +248,7 @@
     if (!signedIn()) return gateMsg(pane);
     if (!me) return pane.append(claim());
     let file = '';
-    const kindSel = h('select', { 'aria-label': 'Type of post' }, Object.keys(KIND).map(k => h('option', { value: k }, { chat: 'Chat / question', project: 'Project file (.aep)', ffx: 'FFX preset (.ffx)', flow: 'Flow curve' }[k])));
+    const kindSel = h('select', { 'aria-label': 'Type of post' }, [['ffx', 'FFX preset (.ffx)'], ['project', 'Project file (.aep)'], ['flow', 'Flow curve']].map(([k, t]) => h('option', { value: k }, t)));
     const title = h('input', { type: 'text', maxlength: 80, placeholder: 'Title', 'aria-label': 'Title' });
     const body = h('textarea', { maxlength: 4000, placeholder: 'Say something about it', 'aria-label': 'Message' });
     const fileName = h('div', { class: 'stat' }, 'No file chosen');
@@ -288,6 +292,7 @@
       postBtn.disabled = false;
     } }, 'Post');
     pane.append(h('div', { class: 'card' }, h('label', null, 'Type'), kindSel, h('label', { style: 'margin-top:8px' }, 'Title'), title, h('label', { style: 'margin-top:8px' }, 'Message'), body, h('div', { style: 'margin-top:8px' }, fileRow, curveRow), status, postBtn),
+      h('div', { class: 'stat' }, 'Your post also appears in the VK Tools Discord.'),
       h('div', { class: 'stat' }, 'Be kind. No stolen work, no leaks, no ads. Posts that break the rules get removed and the account can be banned.'));
   }
 
@@ -302,7 +307,52 @@
       }, me.username));
   }
 
-  function renderAll() { drawBrowse(); drawNew(); drawMe(); }
+  /* ---------- chat ---------- */
+  let chatSeen = '';
+  const chatOpen = () => sec.classList.contains('on') && panes.chat.classList.contains('on');
+  function drawChat() {
+    const pane = clear(panes.chat); chatSeen = '';
+    if (!signedIn()) return gateMsg(pane);
+    if (!me) return pane.append(claim());
+    const input = h('input', { type: 'text', maxlength: 1000, placeholder: 'Message', 'aria-label': 'Chat message', autocomplete: 'off' });
+    const send = h('button', { class: 'btn main', type: 'button', style: 'flex:0 0 auto' }, 'Send');
+    send.onclick = async () => {
+      const body = input.value.trim(); if (!body || send.disabled) return;
+      send.disabled = true;
+      try { await rest('chat_messages', 'POST', { user_id: A().id(), body }); input.value = ''; await loadChat(); } catch (e) { say(e.message); }
+      send.disabled = false;
+    };
+    input.onkeydown = e => { if (e.key === 'Enter') send.onclick(); };
+    pane.append(h('div', { class: 'card cmChat', id: 'cmChat' }, h('div', { class: 'cmEmpty' }, 'Loading...')),
+      h('div', { class: 'row' }, input, send),
+      h('div', { class: 'cmWarn' }, 'Everyone in the community can read this. A copy is kept for staff on Discord.'));
+    if (chatOpen()) loadChat();
+  }
+  async function loadChat() {
+    if (!signedIn() || !me) return;
+    try {
+      const rows = ((await rest('chat_messages?select=id,body,created_at,user_id,author_name,profiles(username)&order=created_at.desc&limit=100')) || []).reverse();
+      const box = document.getElementById('cmChat'), sig = 'n' + rows.map(r => r.id).join();
+      if (!box || sig === chatSeen) return;
+      const atEnd = !chatSeen || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+      chatSeen = sig; clear(box);
+      if (!rows.length) box.append(h('div', { class: 'cmEmpty' }, 'No messages yet. Say hi.'));
+      rows.forEach(r => box.append(h('div', { class: 'cmReply' },
+        h('div', { class: 'cmMeta' }, nameOf(r) + ' · ' + ago(r.created_at) + ' ', (r.user_id === A().id() || isOwner()) ? h('button', { class: 'cmDel', type: 'button', onclick: async () => { try { await rest('chat_messages?id=eq.' + r.id, 'DELETE'); loadChat(); } catch (e) { say(e.message); } } }, 'delete') : null),
+        h('div', { class: 'cmBody' }, r.body))));
+      if (atEnd) box.scrollTop = box.scrollHeight;
+    } catch (e) { say(e.message); }
+  }
+  // load straight away when the Chat tab is opened, then keep it fresh
+  new MutationObserver(() => { if (chatOpen()) { chatSeen = ''; loadChat(); } }).observe(panes.chat, { attributes: true, attributeFilter: ['class'] });
+  setInterval(() => { if (chatOpen() && document.hasFocus()) loadChat(); }, 5000);
+  // replies written on Discord show up in an open post
+  setInterval(() => {
+    if (!openId || !me || !sec.classList.contains('on') || !panes.browse.classList.contains('on') || !document.hasFocus()) return;
+    const p = posts.find(q => q.id === openId); if (p) loadReplies(p);
+  }, 10000);
+
+  function renderAll() { drawBrowse(); drawChat(); drawNew(); drawMe(); }
   let wasOn = false;
   async function wake() {
     renderAll();
