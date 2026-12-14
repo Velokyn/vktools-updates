@@ -2,7 +2,7 @@
 (function () {
   // grids of buttons with a description line become tidy full-width rows
   document.querySelectorAll('.pane .grid').forEach(g => { if (g.querySelector('.btn small')) g.classList.add('list'); });
-  const ATTRS = ['data-tool', 'data-act', 'data-tt', 'data-ex', 'data-key', 'data-txt', 'data-al', 'data-size', 'data-exp'];
+  const ATTRS = ['data-tool', 'data-act', 'data-tt', 'data-ex', 'data-key', 'data-txt', 'data-al', 'data-size', 'data-exp', 'data-safe'];
   const selFor = b => {
     for (const a of ATTRS) if (b.hasAttribute(a)) {
       let s = '[' + a + '="' + b.getAttribute(a) + '"]';
@@ -13,6 +13,7 @@
   };
   const labelOf = b => { const n = [...b.childNodes].find(x => x.nodeType === 3 && x.textContent.trim()); return n ? n.textContent.trim() : ''; };
   let favs = []; try { favs = JSON.parse(localStorage.getItem('vk_favs')) || []; } catch (e) {}
+  favs.forEach(f => { if (f.sel === '[data-tt="safe"]') f.sel = '[data-safe="9:16"]'; });
   const saveFavs = () => { try { localStorage.setItem('vk_favs', JSON.stringify(favs)); } catch (e) {} };
 
   const qa = $('qaList'), defaults = [...qa.children];

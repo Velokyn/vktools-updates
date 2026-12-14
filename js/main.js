@@ -68,12 +68,13 @@ const ICONS = {
   beat: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z',
   tools: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
   motion: 'M3 15c2.5-9 5-9 7.5 0s5 9 7.5 0M18 9l3 3-3 3',
+  safe: 'M4 3h16v18H4zM8 7h8v10H8z',
   export: 'M12 3v11M7.5 10l4.5 4.5 4.5-4.5M4 20h16',
   community: 'M16 11a3 3 0 1 0 0-6a3 3 0 1 0 0 6zM8 12a3 3 0 1 0 0-6a3 3 0 1 0 0 6zM2 20v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1M15 15h3a4 4 0 0 1 4 4v1',
   settings: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1'
 };
 const svg = k => `<svg class="i" viewBox="0 0 24 24"><path d="${ICONS[k]}"/></svg>`;
-const TABS = [['home', 'Home'], ['session', 'Session'], ['flow', 'Flow graph'], ['motion', 'Motion'], ['subs', 'Subtitles'], ['audio', 'Audio'], ['community', 'Community'], ['beat', 'Beat sync'], ['puppet', 'AI puppet'], ['export', 'Export'], ['tools', 'Tools']];
+const TABS = [['home', 'Home'], ['session', 'Session'], ['flow', 'Flow graph'], ['motion', 'Motion'], ['subs', 'Subtitles'], ['audio', 'Audio'], ['community', 'Community'], ['beat', 'Beat sync'], ['puppet', 'AI puppet'], ['safe', 'Safe zones'], ['export', 'Export'], ['tools', 'Tools']];
 function go(id) {
   if (id === 'session') setTimeout(() => { renderCal(); renderDay(); });
   document.querySelectorAll('#rail button,section').forEach(e => e.classList.remove('on'));
@@ -86,7 +87,7 @@ go('home');
 
 /* ---------- Home ---------- */
 const WS = [['puppet', 'AI puppet', 'Auto headbop and body part splitting'], ['session', 'Session', 'Your editing hours and calendar'], ['flow', 'Flow graph', 'Custom easing with a live preview'], ['motion', 'Motion', 'Expressions, text animation and key tools'], ['beat', 'Beat sync', 'Find beats and cut, zoom and shake on them'],
-  ['subs', 'Subtitles', 'Auto captions, made on your computer'], ['audio', 'Audio', 'Split stems, cut silences, clean voices'], ['community', 'Community', 'Share projects, presets and curves'], ['export', 'Export', 'Resize comps and send to render'], ['tools', 'Tools', 'Quick fixes and editor secrets']];
+  ['subs', 'Subtitles', 'Auto captions, made on your computer'], ['audio', 'Audio', 'Split stems, cut silences, clean voices'], ['community', 'Community', 'Share projects, presets and curves'], ['safe', 'Safe zones', 'Guides for 9:16, 1:1 and more'], ['export', 'Export', 'Resize comps and send to render'], ['tools', 'Tools', 'Quick fixes and editor secrets']];
 $('wsList').innerHTML = WS.map(([k, t, d]) => `<button class="btn ws" data-go="${k}"><span class="ic">${svg(k)}</span><div><b>${t}</b><small>${d}</small></div><span class="stat chev">›</span></button>`).join('');
 const QA = [['beat', 'Find beats', 'beats'], ['flow', 'Jump cuts', 'go:beat'], ['tools', 'Save frame', 'tool:frame'], ['subs', 'Subtitles', 'go:subs']];
 $('qaList').innerHTML = QA.map(([i, t, a]) => `<button class="btn qa" data-qa="${a}">${svg(i)}${t}</button>`).join('');

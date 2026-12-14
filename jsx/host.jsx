@@ -764,41 +764,45 @@ function vk_guideItem(find) {
   }
   return null;
 }
-function vk_safeZone(c, root) {
+function vk_compSize() { var c = vk_comp(); return c ? c.width + "x" + c.height : ""; }
+function vk_clearGuide(c) {
   var i, L, had = 0, item;
+  for (i = c.numLayers; i >= 1; i--) {
+    L = c.layer(i);
+    if (L.name === "VK Safe zone") { try { L.locked = false; } catch (e0) {} L.remove(); had++; }
+  }
+  item = vk_guideItem();
+  try { if (item && item.usedIn.length === 0) item.remove(); } catch (e1) {}
+  return had;
+}
+function vk_hideGuide() {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  app.beginUndoGroup("VK Safe zone");
+  try { return vk_clearGuide(c) ? "Safe zone guide hidden" : "No guide in this comp"; } finally { app.endUndoGroup(); }
+}
+function vk_showGuide(path, label) {
+  var c = vk_comp(); if (!c) return "Open a comp first.";
+  var f = new File(path);
+  if (!f.exists) return "Guide image is missing. Reinstall VK Tools.";
   app.beginUndoGroup("VK Safe zone");
   try {
-    for (i = c.numLayers; i >= 1; i--) {
-      L = c.layer(i);
-      if (L.name === "VK Safe zone") { try { L.locked = false; } catch (e0) {} L.remove(); had++; }
-    }
-    if (had) {
-      item = vk_guideItem();
-      try { if (item && item.usedIn.length === 0) item.remove(); } catch (e1) {}
-      return "Safe zone guide hidden";
-    }
-    item = vk_guideItem();
-    if (!item) {
-      var f = new File(root + "/img/safezone.png");
-      if (!f.exists) return "Guide image is missing. Reinstall VK Tools.";
-      var io = new ImportOptions(f); io.importAs = ImportAsType.FOOTAGE;
-      item = app.project.importFile(io); item.name = "VK Safe zone guide";
-    }
-    L = c.layers.add(item);
+    vk_clearGuide(c);
+    var io = new ImportOptions(f); io.importAs = ImportAsType.FOOTAGE;
+    var item = app.project.importFile(io); item.name = "VK Safe zone guide";
+    var L = c.layers.add(item);
     L.name = "VK Safe zone";
     L.moveToBeginning();
     try { L.startTime = 0; L.outPoint = c.duration; } catch (e2) {}
-    var s = Math.min(c.width / 1080, c.height / 1920) * 100;
+    var s = Math.min(c.width / item.width, c.height / item.height) * 100;
     L.property("Scale").setValue([s, s]);
     L.property("Position").setValue([c.width / 2, c.height / 2]);
     L.guideLayer = true;
     try { L.locked = true; } catch (e3) {}
-    return "Safe zone guide on. Press again to remove" + (Math.abs(c.width / c.height - 9 / 16) > 0.02 ? " (comp isn't 9:16, so it is fitted inside)" : "");
+    return label + " safe zone on" + (Math.abs(c.width / c.height - item.width / item.height) > 0.02 ? " (fitted inside your comp)" : "");
   } finally { app.endUndoGroup(); }
 }
 function vk_tiktok(name, root) {
   var c = vk_comp(); if (!c) return "Open a comp first.";
-  if (name === "safe") return vk_safeZone(c, root);
   var sel = c.selectedLayers, i, n = 0;
   app.beginUndoGroup("VK TikTok");
   if (name === "punch") {
