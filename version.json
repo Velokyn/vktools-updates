@@ -1,5 +1,5 @@
 {
-  "version": "1.23.0",
+  "version": "1.24.0",
   "files": [
     "app.html",
     "img/pfp_sepia.jpg",
@@ -19,6 +19,7 @@
     "js/motion.js",
     "js/safezone.js",
     "js/fav.js",
+    "js/move.js",
     "js/premium.js",
     "js/forum.js"
   ]
