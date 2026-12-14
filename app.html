@@ -280,13 +280,19 @@ section.on h2{animation:none}
 <section id="motion">
   <h2>Motion</h2>
   <p class="sub">One-click expressions, number counter and keyframe tools</p>
-  <div class="pane" data-tab="Expressions">
+  <div class="pane" data-tab="Idle">
     <div class="stat" style="margin:0 0 8px">Select a layer, or a property. Sliders are added to the layer so you can tune the feel.</div>
     <div class="grid">
       <button class="btn" data-ex="wiggle">Wiggle<small>Frequency and amount sliders</small></button>
       <button class="btn" data-ex="float">Float<small>Slow idle drift</small></button>
       <button class="btn" data-ex="swing">Pendulum swing<small>Rotation back and forth</small></button>
       <button class="btn" data-ex="pulse">Breathing pulse<small>Scale in and out</small></button>
+    </div>
+    <button class="btn" style="width:100%;margin-top:8px;text-align:center" data-ex="clear">Remove expressions from selected</button>
+  </div>
+  <div class="pane" data-tab="Follow and loop">
+    <div class="stat" style="margin:0 0 8px">Select a layer, or a property.</div>
+    <div class="grid">
       <button class="btn" data-ex="bounce">Bounce after keys<small>Springs past the last key</small></button>
       <button class="btn" data-ex="delay">Delayed follow<small>Trails the layer above</small></button>
       <button class="btn" data-ex="loop">Loop forever<small>Repeats the keyframes</small></button>
@@ -509,42 +515,36 @@ section.on h2{animation:none}
 <section id="tools">
   <h2>Quick tools</h2>
   <p class="sub">Small fixes that save a lot of clicks</p>
-  <div class="pane" data-tab="Basics">
-<div class="grid">
-    <button class="btn" data-tool="null">Null for selected</button><button class="btn" data-tool="adjust">Adjustment layer</button>
-    <button class="btn" data-tool="center">Center anchor</button><button class="btn" data-tool="sequence">Sequence layers</button>
-    <button class="btn" data-tool="trim">Trim comp to work area</button><button class="btn" data-tool="precomp">Precompose</button>
-    <button class="btn" data-tool="shake">Add shake</button><button class="btn" data-tool="flash">Flash transition</button>
-  </div>
-  </div>
-<div class="pane" data-tab="Editing">
-
-  <div class="grid">
-    <button class="btn" data-tool="frame">Save frame as PNG<small>Next to your project file</small></button>
+    <div class="pane" data-tab="Layers"><div class="grid">
+    <button class="btn" data-tool="null">Null for selected</button>
+    <button class="btn" data-tool="adjust">Adjustment layer</button>
+    <button class="btn" data-tool="center">Center anchor</button>
+    <button class="btn" data-tool="precomp">Precompose</button>
     <button class="btn" data-tool="labels">Color by layer type<small>Text, audio, nulls, precomps</small></button>
-    <button class="btn" data-tool="mblur">Motion blur everywhere<small>Turns it on or off for all</small></button>
-    <button class="btn" data-tool="cropcomp">Crop comp to layer<small>Fit comp to the selection</small></button>
-    <button class="btn" data-tool="exprerr">Find broken expressions<small>Selects the layers</small></button>
-    <button class="btn" data-tool="fonts">List fonts used<small>Copies them to your clipboard</small></button>
+  </div></div>
+  <div class="pane" data-tab="Timing"><div class="grid">
+    <button class="btn" data-tool="sequence">Sequence layers</button>
     <button class="btn" data-tool="stagger">Stagger layers<small>Each one 2 frames later</small></button>
     <button class="btn" data-tool="halfframes">Fix half frames<small>Snaps layer edges to frames</small></button>
-  </div>
-  </div>
-<div class="pane" data-tab="Effects">
-
-  <div class="grid">
-    <button class="btn" data-tool="vertical">Make 9:16 comp<small>Fills a TikTok-size comp</small></button>
-    <button class="btn" data-tool="ghost">Ghost trail<small>4 fading copies behind the layer</small></button>
-    <button class="btn" data-tool="overshoot">Overshoot bounce<small>On the selected keyed properties</small></button>
-    <button class="btn" data-tool="fades">Audio fades<small>Quick fade in and out</small></button>
     <button class="btn" data-tool="shuffle">Shuffle clips<small>Random order, same spot</small></button>
     <button class="btn" data-tool="reverse">Reverse clip order<small>Last clip plays first</small></button>
-  </div>
-  </div>
-<div class="pane" data-tab="TikTok"><div class="grid">
-    <button class="btn" data-tt="safe">Safe zone guide<small>Shows the app buttons. Press again to hide</small></button>
+    <button class="btn" data-tool="fades">Audio fades<small>Quick fade in and out</small></button>
+  </div></div>
+  <div class="pane" data-tab="Effects"><div class="grid">
+    <button class="btn" data-tool="shake">Add shake</button>
+    <button class="btn" data-tool="flash">Flash transition</button>
+    <button class="btn" data-tool="ghost">Ghost trail<small>4 fading copies behind the layer</small></button>
+    <button class="btn" data-tool="overshoot">Overshoot bounce<small>On the selected keyed properties</small></button>
+    <button class="btn" data-tool="mblur">Motion blur everywhere<small>Turns it on or off for all</small></button>
     <button class="btn" data-tt="punch">Punch-in cuts<small>Zooms every other selected clip</small></button>
-    <button class="btn" data-tt="pop">Pop captions<small>Bounce on every SUB layer</small></button></div></div>
+    <button class="btn" data-tt="pop">Pop captions<small>Bounce on every SUB layer</small></button>
+  </div></div>
+  <div class="pane" data-tab="Comp"><div class="grid">
+    <button class="btn" data-tool="trim">Trim comp to work area</button>
+    <button class="btn" data-tool="cropcomp">Crop comp to layer<small>Fit comp to the selection</small></button>
+    <button class="btn" data-tool="vertical">Make 9:16 comp<small>Fills a TikTok-size comp</small></button>
+    <button class="btn" data-tool="frame">Save frame as PNG<small>Next to your project file</small></button>
+  </div></div>
 <div class="pane" data-tab="Align">
   <div class="stat" style="margin:0 0 8px">Aligns each selected layer to the comp edges. For layers without rotation.</div>
   <div class="grid">
@@ -553,10 +553,12 @@ section.on h2{animation:none}
     <button class="btn" data-al="top">Top edge</button><button class="btn" data-al="bottom">Bottom edge</button>
   </div>
 </div>
-<div class="pane" data-tab="Project">
-
-  <div class="grid"><button class="btn" data-tool="organize">Organize project</button><button class="btn" data-tool="unused">Delete unused footage</button></div>
-</div>
+  <div class="pane" data-tab="Project"><div class="grid">
+    <button class="btn" data-tool="organize">Organize project</button>
+    <button class="btn" data-tool="unused">Delete unused footage</button>
+    <button class="btn" data-tool="fonts">List fonts used<small>Copies them to your clipboard</small></button>
+    <button class="btn" data-tool="exprerr">Find broken expressions<small>Selects the layers</small></button>
+  </div></div>
 </section>
 
 <section id="community">
@@ -566,6 +568,28 @@ section.on h2{animation:none}
   <div class="pane" data-tab="Chat"></div>
   <div class="pane" data-tab="New post"></div>
   <div class="pane" data-tab="Profile"></div>
+</section>
+
+<section id="safe">
+  <h2>Safe zones</h2>
+  <p class="sub">See what each shape can safely show</p>
+  <div class="pane" data-tab="Sizes">
+    <div class="grid">
+      <button class="btn" data-safe="9:16">Vertical 9:16<small>TikTok, Reels, Shorts</small></button>
+      <button class="btn" data-safe="4:5">Portrait 4:5<small>Instagram feed</small></button>
+      <button class="btn" data-safe="1:1">Square 1:1<small>Feed posts</small></button>
+      <button class="btn" data-safe="16:9">Wide 16:9<small>YouTube, TV</small></button>
+      <button class="btn" data-safe="comp">Match my comp<small>Uses the open comp’s shape</small></button>
+    </div>
+  </div>
+  <div class="pane" data-tab="Custom">
+    <div class="card">
+      <div class="row"><div><label>Width part</label><input type="number" id="szW" value="6" min="1"></div><div><label>Height part</label><input type="number" id="szH" value="19" min="1"></div></div>
+      <button class="btn main" style="width:100%" data-safe="custom">Show this safe zone</button>
+    </div>
+  </div>
+  <button class="btn" style="width:100%;margin-top:8px;text-align:center" id="safeHide">Hide guide</button>
+  <div class="stat">Red areas may be covered or cropped. Margins are estimates. The guide never renders.</div>
 </section>
 
 <section id="export">
@@ -594,7 +618,7 @@ section.on h2{animation:none}
   <h2>Settings</h2>
   <p class="sub">Make it yours</p>
   <div class="pane" data-tab="Look">
-  <div class="card"><div class="set"><div>Click sounds</div><button class="sw" id="sndSw" aria-label="Click sounds"></button></div><div class="set"><div>Volume<input type="range" id="sndVol" min="10" max="100"></div></div><div class="set"><div>Accent colour</div><select id="sAccent" style="width:110px"><option value="">Cream</option><option value="rose">Rose</option><option value="sage">Sage</option><option value="sky">Sky</option></select></div></div>
+  <div class="card"><div class="set"><div>Accent colour</div><select id="sAccent" style="width:110px"><option value="">Cream</option><option value="rose">Rose</option><option value="sage">Sage</option><option value="sky">Sky</option></select></div></div>
 
   <div class="card">
     <div class="set"><div>Background</div><select id="sWall" style="width:140px"><option value="none">None</option><option value="clean">PFP</option><option value="sepia">PFP sepia</option><option value="custom">Custom image</option></select></div>
@@ -603,6 +627,9 @@ section.on h2{animation:none}
     <div class="set"><div>Blur<input type="range" id="sBlur" min="0" max="20"></div></div>
   </div>
   </div>
+<div class="pane" data-tab="Sound">
+  <div class="card"><div class="set"><div>Click sounds</div><button class="sw" id="sndSw" aria-label="Click sounds"></button></div><div class="set"><div>Volume<input type="range" id="sndVol" min="10" max="100"></div></div></div>
+</div>
 <div class="pane" data-tab="Time">
 
   <div class="card">
@@ -653,6 +680,7 @@ section.on h2{animation:none}
 <script src="js/styles.js"></script>
 <script src="js/subs.js"></script>
 <script src="js/motion.js"></script>
+<script src="js/safezone.js"></script>
 <script src="js/premium.js"></script>
 <script src="js/forum.js"></script>
 <script src="js/fav.js"></script>
