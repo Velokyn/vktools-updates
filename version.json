@@ -1,7 +1,8 @@
 {
-  "version": "1.24.0",
+  "version": "1.25.0",
   "files": [
     "app.html",
+    "version.json",
     "img/pfp_sepia.jpg",
     "img/pfp_clean.jpg",
     "img/safezone.png",
