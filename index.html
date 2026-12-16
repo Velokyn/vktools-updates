@@ -328,7 +328,8 @@ else location.href=a.dataset.link+'?client_reference_id='+k})})})();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
 <script>
-fetch('version.json?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (d) {
+fetch('https://vk-stats.velokyn-vxd.workers.dev/version').then(function (r) { if (!r.ok) throw 0; return r.json(); })
+  .catch(function () { return fetch('version.json?t=' + Date.now()).then(function (r) { return r.json(); }); }).then(function (d) {
   document.getElementById('v').textContent = 'Online. Latest version ' + d.version;
   document.getElementById('v2').textContent = '(v' + d.version + ')';
 }).catch(function () { document.getElementById('v').textContent = ''; });
