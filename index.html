@@ -192,19 +192,29 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 <section id="trust"><div class="wrap">
 <h2>Used by editors</h2>
 <p class="muted">Live numbers from VK Tools. Your media stays on your computer.</p>
-<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));text-align:center">
-<div class="tile" hidden><h3 data-stat="downloads" style="font-size:40px"></h3><p>downloads</p></div>
-<div class="tile" hidden><h3 data-stat="month" style="font-size:40px"></h3><p>active in the last 30 days</p></div>
-<div class="tile" hidden><h3 data-stat="now" style="font-size:40px"></h3><p>editing right now</p></div>
+<div class="stats">
+<div class="stat tile" hidden><b data-stat="downloads">0</b><span>downloads</span></div>
+<div class="stat tile" hidden><b data-stat="month">0</b><span>active in the last 30 days</span></div>
+<div class="stat tile" hidden><b data-stat="now">0</b><span><i></i>editing right now</span></div>
 </div>
 </div></section>
 <script>
 (function () {
+  function count(el, to) {
+    var from = Number(el.dataset.n) || 0, start = null;
+    el.dataset.n = to;
+    requestAnimationFrame(function step(t) {
+      start = start || t;
+      var k = Math.min(1, (t - start) / 1200);
+      el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString('en');
+      if (k < 1) requestAnimationFrame(step);
+    });
+  }
   function load() {
     fetch('https://vk-stats.velokyn-vxd.workers.dev/public').then(function (r) { return r.json(); }).then(function (s) {
       document.querySelectorAll('[data-stat]').forEach(function (el) {
         var n = Number(s[el.getAttribute('data-stat')]) || 0;
-        el.textContent = n.toLocaleString('en'); el.parentNode.hidden = !n;
+        el.parentNode.hidden = !n; count(el, n);
       });
     }).catch(function () {});
   }
@@ -395,6 +405,34 @@ fetch('version.json?t=' + Date.now()).then(function (r) { return r.json(); }).th
   document.querySelectorAll('a,button,summary,.tile').forEach(function(el){el.addEventListener('mouseenter',function(){c.classList.add('big')});el.addEventListener('mouseleave',function(){c.classList.remove('big')})});
   /* magnetic buttons */
   document.querySelectorAll('.btn').forEach(function(b){b.addEventListener('mousemove',function(e){var r=b.getBoundingClientRect();b.style.transform='translate('+(e.clientX-r.left-r.width/2)*.22+'px,'+(e.clientY-r.top-r.height/2)*.32+'px)'});b.addEventListener('mouseleave',function(){b.style.transform=''})});
+})();
+</script>
+<style>
+.stats{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;margin-top:34px}
+.stats .stat{flex:0 1 300px;text-align:center;padding:36px 24px 30px}
+.stats .stat[hidden]{display:none}
+.stat b{display:block;font:700 68px/1.1 Cinzel,Georgia,serif;background:linear-gradient(180deg,#fff1d2,#c9a466);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat span{display:block;margin-top:8px;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.stat i{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#7fd68a;box-shadow:0 0 10px #7fd68a}
+.tilt:hover{border-color:rgba(220,191,138,.65);box-shadow:inset 0 1px 0 rgba(255,236,200,.1),0 34px 60px -28px #000,0 0 46px -16px rgba(220,191,138,.55)}
+</style>
+<script>
+(function () {
+  if (!matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches) return;
+  document.querySelectorAll('.plan,.stat').forEach(function (el) {
+    el.classList.add('tilt');
+    el.addEventListener('mousemove', function (e) {
+      var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      el.style.transition = 'transform .15s ease-out, box-shadow .3s, border-color .3s, opacity 1.3s, filter 1.3s';
+      el.style.transform = 'perspective(900px) translateY(-10px) rotateX(' + (-y * 8) + 'deg) rotateY(' + (x * 10) + 'deg) scale(1.025)';
+    });
+    el.addEventListener('mouseleave', function () {
+      el.style.transition = 'transform .5s ease-out, box-shadow .3s, border-color .3s';
+      el.style.transform = '';
+    });
+  });
 })();
 </script>
 </body>
