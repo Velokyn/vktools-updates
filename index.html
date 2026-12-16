@@ -191,11 +191,9 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 
 <section id="trust"><div class="wrap">
 <h2>Used by editors</h2>
-<p class="muted">Live numbers from VK Tools. Your media stays on your computer.</p>
+<p class="muted">Your media stays on your computer.</p>
 <div class="stats">
 <div class="stat tile" hidden><b data-stat="downloads">0</b><span>downloads</span></div>
-<div class="stat tile" hidden><b data-stat="month">0</b><span>active in the last 30 days</span></div>
-<div class="stat tile" hidden><b data-stat="now">0</b><span><i></i>editing right now</span></div>
 </div>
 </div></section>
 <script>
@@ -410,11 +408,10 @@ fetch('https://vk-stats.velokyn-vxd.workers.dev/version').then(function (r) { if
 </script>
 <style>
 .stats{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;margin-top:34px}
-.stats .stat{flex:0 1 300px;text-align:center;padding:36px 24px 30px}
+.stats .stat{flex:0 1 360px;text-align:center;padding:36px 24px 30px}
 .stats .stat[hidden]{display:none}
 .stat b{display:block;font:700 68px/1.1 Cinzel,Georgia,serif;background:linear-gradient(180deg,#fff1d2,#c9a466);-webkit-background-clip:text;background-clip:text;color:transparent}
 .stat span{display:block;margin-top:8px;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
-.stat i{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#7fd68a;box-shadow:0 0 10px #7fd68a}
 .tilt:hover{border-color:rgba(220,191,138,.65);box-shadow:inset 0 1px 0 rgba(255,236,200,.1),0 34px 60px -28px #000,0 0 46px -16px rgba(220,191,138,.55)}
 </style>
 <script>
