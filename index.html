@@ -184,18 +184,11 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 <h1>VK Tools</h1>
 <p class="lead">One panel inside After Effects for subtitles, easing, motion, cutouts and beat-synced edits. Built by Velokyn for people who cut fast.</p>
 <div class="cta"><a class="btn" href="https://vk-stats.velokyn-vxd.workers.dev/download" download>Download VK Tools</a><a class="btn ghost" href="#install">How to install</a></div>
-<span id="v" class="pill">Checking latest version…</span>
+<div class="pills"><span id="v" class="pill">Checking latest version…</span><span class="pill dl" hidden><b data-stat="downloads">0</b> downloads</span></div>
 </div>
 <div class="stage"><div class="tilt" id="tilt"><img src="img/panel.png" alt="The VK Tools panel inside After Effects" width="480" height="900"><span class="chip" style="top:14%;left:-74px">Auto subtitles</span><span class="chip" style="top:46%;right:-62px;animation-delay:-1.6s">Flow graph</span><span class="chip" style="bottom:12%;left:-54px;animation-delay:-3s">Beat sync</span></div></div>
 </div></div>
 
-<section id="trust"><div class="wrap">
-<h2>Used by editors</h2>
-<p class="muted">Your media stays on your computer.</p>
-<div class="stats">
-<div class="stat tile" hidden><b data-stat="downloads">0</b><span>downloads</span></div>
-</div>
-</div></section>
 <script>
 (function () {
   function count(el, to) {
@@ -407,11 +400,10 @@ fetch('https://vk-stats.velokyn-vxd.workers.dev/version').then(function (r) { if
 })();
 </script>
 <style>
-.stats{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;margin-top:34px}
-.stats .stat{flex:0 1 360px;text-align:center;padding:36px 24px 30px}
-.stats .stat[hidden]{display:none}
-.stat b{display:block;font:700 68px/1.1 Cinzel,Georgia,serif;background:linear-gradient(180deg,#fff1d2,#c9a466);-webkit-background-clip:text;background-clip:text;color:transparent}
-.stat span{display:block;margin-top:8px;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:0 10px}
+.pill[hidden]{display:none}
+.pill.dl::before{content:"\2193";width:auto;height:auto;background:none;box-shadow:none;animation:none;color:var(--tan);font-weight:700}
+.pill.dl b{font-weight:700;color:var(--cream);letter-spacing:.02em}
 .tilt:hover{border-color:rgba(220,191,138,.65);box-shadow:inset 0 1px 0 rgba(255,236,200,.1),0 34px 60px -28px #000,0 0 46px -16px rgba(220,191,138,.55)}
 </style>
 <script>
