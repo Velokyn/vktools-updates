@@ -183,11 +183,34 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 <div>
 <h1>VK Tools</h1>
 <p class="lead">One panel inside After Effects for subtitles, easing, motion, cutouts and beat-synced edits. Built by Velokyn for people who cut fast.</p>
-<div class="cta"><a class="btn" href="VKTools.zxp" download>Download VK Tools</a><a class="btn ghost" href="#install">How to install</a></div>
+<div class="cta"><a class="btn" href="https://vk-stats.velokyn-vxd.workers.dev/download" download>Download VK Tools</a><a class="btn ghost" href="#install">How to install</a></div>
 <span id="v" class="pill">Checking latest version…</span>
 </div>
 <div class="stage"><div class="tilt" id="tilt"><img src="img/panel.png" alt="The VK Tools panel inside After Effects" width="480" height="900"><span class="chip" style="top:14%;left:-74px">Auto subtitles</span><span class="chip" style="top:46%;right:-62px;animation-delay:-1.6s">Flow graph</span><span class="chip" style="bottom:12%;left:-54px;animation-delay:-3s">Beat sync</span></div></div>
 </div></div>
+
+<section id="trust"><div class="wrap">
+<h2>Used by editors</h2>
+<p class="muted">Live numbers from VK Tools. Your media stays on your computer.</p>
+<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));text-align:center">
+<div class="tile" hidden><h3 data-stat="downloads" style="font-size:40px"></h3><p>downloads</p></div>
+<div class="tile" hidden><h3 data-stat="month" style="font-size:40px"></h3><p>active in the last 30 days</p></div>
+<div class="tile" hidden><h3 data-stat="now" style="font-size:40px"></h3><p>editing right now</p></div>
+</div>
+</div></section>
+<script>
+(function () {
+  function load() {
+    fetch('https://vk-stats.velokyn-vxd.workers.dev/public').then(function (r) { return r.json(); }).then(function (s) {
+      document.querySelectorAll('[data-stat]').forEach(function (el) {
+        var n = Number(s[el.getAttribute('data-stat')]) || 0;
+        el.textContent = n.toLocaleString('en'); el.parentNode.hidden = !n;
+      });
+    }).catch(function () {});
+  }
+  load(); setInterval(load, 60000);
+})();
+</script>
 
 <section id="tools"><div class="wrap">
 <h2>Everything in one panel</h2>
@@ -217,7 +240,7 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 <div id="buynote" role="status">
 <h3 id="buytitle">How to buy: start inside VK Tools</h3>
 <ol id="buysteps"><li><b>1</b>Open VK Tools in After Effects</li><li><b>2</b><span>Click <em>Buy credits</em> on Home</span></li><li><b>3</b>Pick your plan on the page that opens</li></ol>
-<p>This links the purchase to your account. <a href="VKTools.zxp" download>Don’t have VK Tools yet? Download it free.</a></p>
+<p>This links the purchase to your account. <a href="https://vk-stats.velokyn-vxd.workers.dev/download" download>Don’t have VK Tools yet? Download it free.</a></p>
 </div>
 <div class="plans">
 <article class="plan"><h3>Starter</h3>
