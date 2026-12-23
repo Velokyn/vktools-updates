@@ -4,48 +4,75 @@ import { patch } from './patch.js';
 const $ = id => document.getElementById(id);
 const MB = n => (n / 1e6).toFixed(1) + ' MB';
 let file, url, job;
-const LIMIT = 100e6, AIM = 94e6; // AIM leaves room for encoder overshoot and MP4 overhead
+const LIMIT = 100e6;
+const isMp4 = f => /\.mp4$/i.test(f.name);
 
-// Highest video bitrate that fits, and the size to encode it at.
-function plan(duration, sourceRate, fast) {
-  const budget = AIM * 8 / duration - 128e3;
-  const rate = Math.min(budget, sourceRate || Infinity, fast ? 16e6 : 12e6);
-  if (budget < 8e5) throw new Error('That video is too long to fit under 100 MB and still look good. Trim it first.');
-  // too few bits for 1080p: 720p looks better
-  return { rate: Math.round(rate), short: budget < (fast ? 5e6 : 3.5e6) ? 720 : 1080 };
-}
+const open = source => new Input({ source: new BlobSource(source), formats: ALL_FORMATS });
 
-
-async function encode(source, mode, onProgress, shrink = 1) {
-  if (!('VideoEncoder' in window)) throw new Error('This browser can’t encode video. Use the latest Chrome or Edge on a computer.');
-  const input = new Input({ source: new BlobSource(source), formats: ALL_FORMATS });
-  const track = await input.getPrimaryVideoTrack();
-  if (!track) throw new Error('No video found in that file.');
-  const stats = await track.computePacketStats(200);
-  const w = track.displayWidth, h = track.displayHeight;
-  const fast = stats.averagePacketRate > 45;
-  const fit = mode === 'small' ? plan(await input.computeDuration(), stats.averageBitrate, fast) : null;
-  const short = fit ? fit.short : 1080;
-  const scale = Math.min(1, short / Math.min(w, h), short * 16 / 9 / Math.max(w, h));
-  const bitrate = fit ? Math.round(fit.rate * shrink) : Math.round(Math.min(fast ? 30e6 : 20e6, stats.averageBitrate || Infinity));
+// Writes a new MP4. Tracks are copied as they are unless options ask for an encode.
+async function convert(input, options, onProgress) {
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
-  job = await Conversion.init({
-    input, output,
-    video: { width: Math.round(w * scale / 2) * 2, height: Math.round(h * scale / 2) * 2, fit: 'contain',
-      codec: 'avc', bitrate, keyFrameInterval: 2, forceTranscode: true },
-    audio: { codec: 'aac', numberOfChannels: 2, sampleRate: 48000, bitrate: 128000, forceTranscode: true }
-  });
+  job = await Conversion.init({ input, output, ...options });
   if (!job.isValid || job.discardedTracks.some(d => d.track.type !== 'subtitle'))
     throw new Error('This browser can’t convert that video or its audio. Try Chrome or Edge, or export an H.264 MP4.');
   job.onProgress = onProgress;
   await job.execute();
-  const result = patch(output.target.buffer);
-  // hardware encoders can overshoot: try once or twice more with fewer bits
-  if (fit && result.size >= LIMIT) {
-    if (shrink < 0.7) throw new Error('This browser couldn’t get the file under 100 MB. Trim the video and try again.');
-    return encode(source, mode, onProgress, shrink * LIMIT / result.size * 0.92);
+  return output.target.buffer;
+}
+
+async function details(input) {
+  const video = await input.getPrimaryVideoTrack();
+  if (!video) throw new Error('No video found in that file.');
+  const audio = await input.getPrimaryAudioTrack();
+  return { video, audio, w: video.displayWidth, h: video.displayHeight, stats: await video.computePacketStats(200) };
+}
+
+// Encodes at no more than 1080p. The frame rate is never changed.
+function encodeOptions({ w, h }, bitrate) {
+  const scale = Math.min(1, 1080 / Math.min(w, h), 1920 / Math.max(w, h));
+  return {
+    video: { width: Math.round(w * scale / 2) * 2, height: Math.round(h * scale / 2) * 2, fit: 'contain',
+      codec: 'avc', bitrate: Math.round(bitrate), keyFrameInterval: 2, forceTranscode: true },
+    audio: { codec: 'aac', numberOfChannels: 2, sampleRate: 48000, bitrate: 128000, forceTranscode: true }
+  };
+}
+
+const finish = (method, buffer) => method === 'quality' ? patch(buffer) : new Blob([buffer], { type: 'video/mp4' });
+
+// "Yes": under 100 MB, and always smaller than the file that went in.
+async function optimize(source, method, onProgress) {
+  if (!('VideoEncoder' in window)) throw new Error('This browser can’t encode video. Use the latest Chrome or Edge on a computer.');
+  const input = open(source);
+  const info = await details(input);
+  const goal = Math.min(94e6, source.size * 0.6);
+  const rate = Math.min(goal * 8 / await input.computeDuration() - 128e3, info.stats.averageBitrate || Infinity, 16e6);
+  if (rate < 8e5) throw new Error('That video can’t get smaller without looking bad. Trim it, or choose No.');
+  for (let shrink = 1; shrink > 0.5;) {
+    const result = finish(method, await convert(open(source), encodeOptions(info, rate * shrink), onProgress));
+    if (result.size < LIMIT && result.size < source.size) return result;
+    shrink *= Math.min(0.85, goal / result.size);
   }
-  return result;
+  throw new Error('This browser couldn’t make the file small enough. Trim the video and try again.');
+}
+
+// "No": keep the picture and size wherever the method allows it.
+async function keep(source, method, onProgress) {
+  if (method !== 'quality' && isMp4(source)) return fastStart(source);
+  if (source.size > 1.5e9) throw new Error('That file is too large to process at full size in a browser. Choose Yes to optimize it.');
+  const input = open(source);
+  const info = await details(input);
+  if (method !== 'quality') return finish(method, await convert(input, {}, onProgress));
+  const tooBig = Math.min(info.w, info.h) > 1080 || Math.max(info.w, info.h) > 1920;
+  if (tooBig || info.video.codec !== 'avc') {
+    const fast = info.stats.averagePacketRate > 45;
+    const rate = Math.min(fast ? 30e6 : 20e6, info.stats.averageBitrate || Infinity);
+    return finish(method, await convert(input, encodeOptions(info, rate), onProgress));
+  }
+  // Already 1080p H.264: copy the picture. Audio is converted only if the patch needs it.
+  const a = info.audio;
+  const fits = !a || (a.codec === 'aac' && a.sampleRate === 48000 && a.numberOfChannels === 2);
+  const options = fits ? {} : { audio: { codec: 'aac', numberOfChannels: 2, sampleRate: 48000, forceTranscode: true } };
+  return finish(method, await convert(input, options, onProgress));
 }
 
 function pick(f) {
@@ -61,20 +88,20 @@ $('drop').ondrop = e => { e.preventDefault(); if (!$('start').disabled) pick(e.d
 $('cancel').onclick = () => job?.cancel();
 
 const selected = () => document.querySelector('[name=mode]:checked').value;
-$('start').onclick = () => selected() === 'max' || (selected() === 'copy' && file.size >= LIMIT) ? $('ask').showModal() : run(selected());
-$('opt').onclick = () => { $('ask').close(); document.querySelector('[value=small]').checked = true; run('small'); };
-$('skip').onclick = () => { $('ask').close(); run(selected()); };
+$('start').onclick = () => $('ask').showModal();
+$('opt').onclick = () => { $('ask').close(); run(selected(), true); };
+$('skip').onclick = () => { $('ask').close(); run(selected(), false); };
 $('back').onclick = () => $('ask').close();
-async function run(mode) {
-  const busy = on => { $('start').disabled = $('file').disabled = on; $('bar').hidden = !on; $('cancel').hidden = !on || mode === 'copy'; };
+async function run(method, small) {
+  const busy = on => { $('start').disabled = $('file').disabled = on; $('bar').hidden = !on; $('cancel').hidden = !on; };
   busy(true); job = null; $('bar').value = 0; $('download').hidden = true; $('status').textContent = 'Working on your device…';
   try {
-    const out = mode === 'copy' ? await fastStart(file) : await encode(file, mode, p => { $('bar').value = p; $('status').textContent = `Encoding ${Math.round(p * 100)}%`; });
+    const progress = p => { $('bar').value = p; $('status').textContent = `Processing ${Math.round(p * 100)}%`; };
+    const out = await (small ? optimize : keep)(file, method, progress);
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(out);
     $('download').href = url;
-    const ext = mode === 'copy' ? file.name.split('.').pop() : 'mp4';
-    $('download').download = file.name.replace(/\.\w+$/, '') + '_velokyn.' + ext;
+    $('download').download = file.name.replace(/\.\w+$/, '') + '_velokyn.mp4';
     $('download').hidden = false;
     $('status').textContent = `Done: ${MB(file.size)} → ${MB(out.size)}`;
   } catch (e) {
