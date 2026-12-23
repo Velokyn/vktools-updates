@@ -1,18 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Velokyn: tools for editors</title><link rel="icon" href="img/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Hanken+Grotesk:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css"><script>if(['#tools','#premium','#install','#changelog','#faq'].includes(location.hash))location.replace('vktools.html'+location.hash)</script></head><body><canvas id="sky"></canvas>
-<div class="wrap"><nav><a class="logo" href="index.html">VELOKYN</a><a href="index.html">Home</a><a href="upload.html">Upload prep</a><a href="vktools.html">VK Tools</a></nav></div>
-<main class="wrap"><section class="hero"><div>
-<h1>Your edit deserves <span>a closer look</span></h1>
-<p>Drag across the clip. Then grab the tools built for people who care about every frame.</p>
-<a class="btn main" href="upload.html">Prepare your video</a><a class="btn" href="#more">See the tools</a></div>
-<div class="player"><canvas class="view" id="view" width="720" height="720" aria-label="Quality comparison of a Dexter edit"></canvas>
-<span class="tag" style="left:20px">Simulated 240p, 30 fps</span><span class="tag" style="right:20px">720p, 60 fps preview</span>
-<input id="split" type="range" min="0" max="100" value="50" aria-label="Comparison position">
-<button class="btn" id="sound">Turn sound on</button>
-<video id="clip" src="media/compare.mp4" poster="media/poster.jpg" muted loop playsinline autoplay hidden></video></div></section>
-<section class="cards" id="more">
-<a class="card" href="vktools.html"><h2>VK Tools</h2><p>Subtitles, easing, motion, cutouts and beat sync inside After Effects.</p><b>Get the panel</b></a>
-<a class="card" href="upload.html"><h2>Upload prep</h2><p>Fast-start your MP4 without re-encoding. Unlimited uses.</p><b>Prepare a video</b></a>
-</section></main><script src="sky.js"></script><script src="compare.js"></script></body></html>
+<link rel="stylesheet" href="site.css?v=3"><script>if(['#tools','#premium','#install','#changelog','#faq'].includes(location.hash))location.replace('vktools.html'+location.hash)</script></head><body>
+<header><nav><a class="logo" href="index.html">VELOKYN</a><a href="index.html">Home</a><a href="upload.html">Upload method</a><a href="vktools.html">VK Tools</a></nav></header>
+<main><h1>Velokyn</h1><p>Tools for people who cut fast. Move your mouse across the edit and watch the difference.</p>
+<a class="btn main" href="upload.html">Upload method</a><a class="btn" href="vktools.html">Get VK Tools</a>
+<div class="stage tilt">
+<span class="pill" style="left:-50px;top:14%">Simulated 240p 30</span><span class="pill" style="right:-40px;top:30%;animation-delay:-2s">1080p 60 fps</span>
+<canvas class="view" id="view" width="1080" height="1080" aria-label="Quality comparison of a Dexter edit"></canvas>
+<div class="timeline"><span id="time">0:00</span><input id="split" type="range" min="0" max="100" value="50" aria-label="Comparison position"><button class="btn" id="sound">Sound on</button></div>
+<video id="clip" src="media/compare-1080.mp4" muted loop playsinline autoplay hidden></video></div>
+<section class="cards"><a class="tilt" href="vktools.html"><h2>VK Tools</h2><p>Subtitles, easing, motion, cutouts and beat sync inside After Effects.</p><b>Get the panel</b></a>
+<a class="tilt" href="upload.html"><h2>Upload method</h2><p>Fast-start your MP4 without re-encoding. Unlimited uses.</p><b>Prepare a video</b></a></section></main><script src="compare.js?v=3"></script><script src="fx.js"></script></body></html>

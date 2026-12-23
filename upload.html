@@ -1,14 +1,13 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Upload prep | Velokyn</title><link rel="icon" href="img/favicon.png">
+<title>Upload method | Velokyn</title><link rel="icon" href="img/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Hanken+Grotesk:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css"></head><body><canvas id="sky"></canvas>
-<div class="wrap"><nav><a class="logo" href="index.html">VELOKYN</a><a href="index.html">Home</a><a href="upload.html">Upload prep</a><a href="vktools.html">VK Tools</a></nav></div>
-<main class="wrap center"><h1>Upload prep</h1>
-<p>Choose a video and download the finished file. Unlimited uses, and it stays on your device.</p>
-<label class="drop" id="drop">Drop an MP4 here or choose one<input id="video" type="file" accept="video/mp4"></label>
+<link rel="stylesheet" href="site.css?v=3"></head><body>
+<header><nav><a class="logo" href="index.html">VELOKYN</a><a href="index.html">Home</a><a href="upload.html">Upload method</a><a href="vktools.html">VK Tools</a></nav></header>
+<main><h1>Upload method</h1><p>Choose a video and download the finished file. Unlimited uses, and it stays on your device.</p>
+<label class="drop tilt" id="drop">Drop an MP4 here or choose one<input id="video" type="file" accept="video/mp4"></label>
 <p id="status" role="status"></p><a id="download" class="btn main" hidden>Download video</a>
-<p>This moves the file’s index to the front without re-encoding. It won’t stop TikTok from compressing your upload.</p></main><script src="sky.js"></script><script src="js/faststart.js"></script><script>
+<p>This moves the file’s index to the front without re-encoding. It won’t stop TikTok from compressing your upload.</p></main><script src="js/faststart.js"></script><script>
 const z=document.getElementById('drop'),i=document.getElementById('video');
 z.ondragover=e=>e.preventDefault();
 z.ondrop=e=>{e.preventDefault();i.files=e.dataTransfer.files;i.onchange()};
-</script></body></html>
+</script><script src="fx.js"></script></body></html>
