@@ -40,10 +40,8 @@ $('drop').ondragover = e => e.preventDefault();
 $('drop').ondrop = e => { e.preventDefault(); if (!$('start').disabled) pick(e.dataTransfer.files[0]); };
 $('cancel').onclick = () => job?.cancel();
 
-const selected = () => document.querySelector('[name=mode]:checked').value;
-$('start').onclick = () => selected() === 'small' ? run('small') : $('ask').showModal();
-$('opt').onclick = () => { $('ask').close(); document.querySelector('[value=small]').checked = true; run('small'); };
-$('keep').onclick = () => { $('ask').close(); run(selected()); };
+$('start').onclick = () => $('ask').showModal();
+for (const [id, mode] of [['opt', 'small'], ['max', 'max'], ['keep', 'copy']]) $(id).onclick = () => { $('ask').close(); run(mode); };
 $('back').onclick = () => $('ask').close();
 async function run(mode) {
   const busy = on => { $('start').disabled = $('file').disabled = on; $('bar').hidden = !on; $('cancel').hidden = !on || mode === 'copy'; };
@@ -53,7 +51,8 @@ async function run(mode) {
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(out);
     $('download').href = url;
-    $('download').download = file.name.replace(/\.\w+$/, '') + '_velokyn.mp4';
+    const ext = mode === 'copy' ? file.name.split('.').pop() : 'mp4';
+    $('download').download = file.name.replace(/\.\w+$/, '') + '_velokyn.' + ext;
     $('download').hidden = false;
     $('status').textContent = `Done: ${MB(file.size)} → ${MB(out.size)}`;
   } catch (e) {

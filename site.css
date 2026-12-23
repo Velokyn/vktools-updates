@@ -42,11 +42,8 @@ progress{width:100%;accent-color:var(--tan)}
 html{background:var(--bg)}body{background:none;min-height:100vh}
 body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(transparent,var(--bg) 85%),repeating-linear-gradient(90deg,#dcbf8a0a 0 1px,transparent 1px 64px),repeating-linear-gradient(#dcbf8a0a 0 1px,transparent 1px 64px),radial-gradient(60% 55% at 85% 15%,#3a2710,transparent 70%),var(--bg)}
 h2{background:linear-gradient(135deg,#fff0cf,#dcbf8a 45%,#a9844c);-webkit-background-clip:text;background-clip:text;color:transparent}
-.tilt::before,.tilt::after{content:"";position:absolute;width:14px;height:14px;border:solid var(--tan);pointer-events:none}
-.tilt::before{top:8px;left:8px;border-width:2px 0 0 2px}.tilt::after{bottom:8px;right:8px;border-width:0 2px 2px 0}
 #prog{position:fixed;left:0;top:0;height:2px;width:100%;transform-origin:0;transform:scaleX(0);background:linear-gradient(90deg,var(--tan),#fff1d2);z-index:30}
 .ticker{overflow:hidden;white-space:nowrap;border-block:1px solid var(--line);margin:0 0 70px;padding:12px 0;font:700 15px Cinzel,serif;letter-spacing:.2em;color:var(--tan)}
 .ticker span{display:inline-block;animation:run 22s linear infinite}@keyframes run{to{transform:translateX(-50%)}}
 dialog{max-width:440px;padding:30px;border:1px solid var(--tan);border-radius:18px;background:var(--card);color:var(--cream)}
 dialog::backdrop{background:#000b;backdrop-filter:blur(8px)}dialog .btn{display:block;width:100%;margin:10px 0 0}
-.stage.tilt::before,.stage.tilt::after{display:none}

@@ -174,8 +174,8 @@ details:hover,details[open]{border-color:rgba(220,191,138,.5)}
 <body><script src="build.js?v=7"></script>
 <canvas id="bg" aria-hidden="true"></canvas><div id="bar"></div><div id="spot"></div>
 <header><div class="wrap">
-<a class="logo" href="#top">VK PANEL</a>
-<nav><a href="index.html">VK Tools</a><a href="#tools">Tools</a><a href="#premium">Premium</a><a href="#install">Install</a><a href="#changelog">What’s new</a><a href="#faq">FAQ</a></nav>
+<a class="logo" href="index.html">VK TOOLS</a>
+<nav><a href="index.html">Home</a><a href="upload.html">Upload method</a><a href="#tools">Tools</a><a href="#premium">Premium</a><a href="#install">Install</a><a href="#changelog">What’s new</a><a href="#faq">FAQ</a></nav>
 </div></header>
 
 <main id="top">
@@ -427,5 +427,10 @@ fetch('https://vk-stats.velokyn-vxd.workers.dev/version').then(function (r) { if
   });
 })();
 </script>
+<style>
+.demo::before,.demo::after{display:none}
+.hero h1 .ch{position:relative;top:0;transition:top .2s,color .2s}
+.hero h1 .ch:hover{top:-10px;color:var(--tan);-webkit-text-fill-color:var(--tan)}
+</style>
 </body>
 </html>
