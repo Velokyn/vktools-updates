@@ -15,7 +15,7 @@ if(d<32400)line(a,mx,my,.35*(1-d/32400))}
 requestAnimationFrame(draw)})();
 function line(a,x,y,o){cx.strokeStyle='rgba(220,191,138,'+o+')';cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(x,y);cx.stroke()}
 var h=document.querySelector('h1');
-if(h){var t=h.textContent;h.setAttribute('aria-label',t);h.textContent='';[...t].forEach(function(c,i){var s=document.createElement('span');s.className='ch';s.style.setProperty('--i',i);s.textContent=c===' '?'\u00a0':c;h.appendChild(s)})}
+if(h){var t=h.textContent;h.setAttribute('aria-label',t);h.textContent='';var i=0;t.split(' ').forEach(function(w,n){if(n)h.append(' ');var word=document.createElement('span');word.style.whiteSpace='nowrap';[...w].forEach(function(c){var s=document.createElement('span');s.className='ch';s.style.setProperty('--i',i++);s.textContent=c;word.appendChild(s)});h.appendChild(word)})}
 var c=matchMedia('(pointer:fine)').matches?add('cur'):null,px=0,py=0;
 addEventListener('mousemove',function(e){mx=e.clientX;my=e.clientY;document.documentElement.style.setProperty('--sx',mx+'px');document.documentElement.style.setProperty('--sy',my+'px');if(c){c.style.opacity=1;c.classList.toggle('big',!!e.target.closest('a,button,canvas,label'))}});
 if(!c)return;
@@ -23,3 +23,6 @@ if(!c)return;
 document.querySelectorAll('.btn').forEach(function(b){b.onmousemove=function(e){var r=b.getBoundingClientRect();b.style.transform='translate('+(e.clientX-r.left-r.width/2)*.22+'px,'+(e.clientY-r.top-r.height/2)*.32+'px)'};b.onmouseleave=function(){b.style.transform=''}});
 document.querySelectorAll('.tilt').forEach(function(el){el.onmousemove=function(e){var r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;el.style.setProperty('--mx',(e.clientX-r.left)+'px');el.style.setProperty('--my',(e.clientY-r.top)+'px');el.style.transform='perspective(900px) rotateX('+(-y*7)+'deg) rotateY('+(x*9)+'deg)'};el.onmouseleave=function(){el.style.transform=''}});
 })();
+// Smooth scrolling, same as the VK Tools page
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){var ls=document.createElement('script');ls.src='https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js';
+ls.onload=function(){var L=new Lenis({lerp:.07,wheelMultiplier:.85,anchors:true});(function raf(t){L.raf(t);requestAnimationFrame(raf)})(0)};document.body.appendChild(ls)}

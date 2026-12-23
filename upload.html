@@ -1,13 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Upload method | Velokyn</title><link rel="icon" href="img/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Hanken+Grotesk:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=3"></head><body>
+<link rel="stylesheet" href="site.css?v=4"></head><body>
 <header><nav><a class="logo" href="index.html">VELOKYN</a><a href="index.html">Home</a><a href="upload.html">Upload method</a><a href="vktools.html">VK Tools</a></nav></header>
-<main><h1>Upload method</h1><p>Choose a video and download the finished file. Unlimited uses, and it stays on your device.</p>
-<label class="drop tilt" id="drop">Drop an MP4 here or choose one<input id="video" type="file" accept="video/mp4"></label>
+<main><h1>Upload method</h1><p>Choose a video, pick a method, download the file. Unlimited uses, and it stays on your device.</p>
+<label class="drop tilt" id="drop">Drop a video here or choose one<input id="file" type="file" accept="video/mp4,video/quicktime,.mov"></label>
+<div class="panel tilt" id="options" hidden><p id="name"></p><label class="opt"><input type="radio" name="mode" value="max" checked><span><b>Max quality</b><small>Up to 1080p, keeps your frame rate, very high bitrate.</small></span></label><label class="opt"><input type="radio" name="mode" value="small"><span><b>Smaller file (anti lag)</b><small>Up to 1080p at a lower bitrate, for big files that stutter.</small></span></label><label class="opt"><input type="radio" name="mode" value="copy"><span><b>No re-encode</b><small>MP4 only. Moves the index to the front and leaves every frame as it is.</small></span></label>
+<button class="btn main" id="start">Start processing</button><button class="btn" id="cancel" hidden>Cancel</button><progress id="bar" max="1" value="0" hidden></progress></div>
 <p id="status" role="status"></p><a id="download" class="btn main" hidden>Download video</a>
-<p>This moves the file’s index to the front without re-encoding. It won’t stop TikTok from compressing your upload.</p></main><script src="js/faststart.js"></script><script>
-const z=document.getElementById('drop'),i=document.getElementById('video');
-z.ondragover=e=>e.preventDefault();
-z.ondrop=e=>{e.preventDefault();i.files=e.dataTransfer.files;i.onchange()};
-</script><script src="fx.js"></script></body></html>
+<p>TikTok still compresses uploads on its side. These options give it a clean file to work from.</p></main><script src="js/faststart.js"></script><script type="module" src="js/method.js"></script><script src="fx.js?v=4"></script></body></html>

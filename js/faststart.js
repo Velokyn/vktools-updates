@@ -60,22 +60,3 @@ async function fastStart(file) {
   return new Blob(order.map(b => b === moov ? data : file.slice(b.start, b.start + b.size)), { type: 'video/mp4' });
 }
 
-if (typeof document !== 'undefined') {
-  const $ = id => document.getElementById(id);
-  let url;
-  $('video').onchange = async () => {
-    const file = $('video').files[0];
-    $('download').hidden = true;
-    if (!file) return;
-    $('status').textContent = 'Preparing on your device…';
-    try {
-      const out = await fastStart(file);
-      if (url) URL.revokeObjectURL(url);
-      url = URL.createObjectURL(out);
-      $('download').href = url;
-      $('download').download = file.name.replace(/\.mp4$/i, '') + '_faststart.mp4';
-      $('download').hidden = false;
-      $('status').textContent = 'Ready. Video and audio were not re-encoded.';
-    } catch (e) { $('status').textContent = e.message; }
-  };
-}
