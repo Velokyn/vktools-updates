@@ -22,7 +22,8 @@ async function convert(input, options, onProgress) {
 
 async function details(input) {
   const video = await input.getPrimaryVideoTrack();
-  if (!video) throw new Error('No video found in that file.');
+  if (!video) throw new Error('No readable video found. MP4, MOV, MKV, WebM and TS work; export AVI or WMV as MP4 first.');
+  if (!await video.canDecode() && 'VideoDecoder' in window) throw new Error('This browser can’t read that video’s codec. Export it as an H.264 MP4 first.');
   const audio = await input.getPrimaryAudioTrack();
   return { video, audio, w: video.displayWidth, h: video.displayHeight, stats: await video.computePacketStats(200) };
 }
@@ -61,9 +62,15 @@ async function keep(source, method, onProgress) {
   if (source.size > 1.5e9) throw new Error('That file is too large to process at full size in a browser. Choose Yes to optimize it.');
   const input = open(source);
   const info = await details(input);
-  if (method !== 'quality') return finish(method, await convert(input, {}, onProgress));
+  // MKV, WebM and the like may hold codecs that don't belong in an upload: convert those.
+  const usual = ['avc', 'hevc'].includes(info.video.codec) && (!info.audio || info.audio.codec === 'aac');
+  if (method !== 'quality') {
+    const full = { video: { codec: 'avc', bitrate: Math.round(Math.min(30e6, info.stats.averageBitrate || 20e6)), forceTranscode: true },
+      audio: { codec: 'aac' } };
+    return finish(method, await convert(input, usual ? {} : full, onProgress));
+  }
   const tooBig = Math.min(info.w, info.h) > 1080 || Math.max(info.w, info.h) > 1920;
-  if (tooBig || info.video.codec !== 'avc') {
+  if (tooBig || info.video.codec !== 'avc') { // also covers VP9, AV1 and HEVC
     const fast = info.stats.averagePacketRate > 45;
     const rate = Math.min(fast ? 30e6 : 20e6, info.stats.averageBitrate || Infinity);
     return finish(method, await convert(input, encodeOptions(info, rate), onProgress));

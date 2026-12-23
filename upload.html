@@ -4,10 +4,10 @@
 <link rel="stylesheet" href="site.css?v=8"></head><body><script src="build.js?v=8"></script>
 <header><nav><a class="logo" href="index.html">VK TOOLS</a><a href="index.html">Home</a><a href="upload.html">Upload method</a><a href="vktools.html">VK Panel</a></nav></header>
 <main><h1>Upload method</h1><p>Choose a video, pick a method, download the file. Unlimited uses, and it stays on your device.</p>
-<label class="drop tilt" id="drop">Drop a video here or choose one<input id="file" type="file" accept="video/mp4,video/quicktime,.mov"></label>
+<label class="drop tilt" id="drop">Drop a video here or choose one<input id="file" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.ts,.m2ts"></label>
 <div class="panel tilt" id="options" hidden><p id="name"></p>
 <label class="opt"><input type="radio" name="mode" value="quality" checked><span><b>Quality + FPS Method</b><small>Keeps your frame rate. Anything above 1080p is scaled to 1080p.</small></span></label><label class="opt"><input type="radio" name="mode" value="720"><span><b>720p 60fps Method</b><small>For 720p 60 fps exports. Repackages the file and leaves the picture as it is.</small></span></label><label class="opt"><input type="radio" name="mode" value="fps"><span><b>FPS Method</b><small>MP4 files keep their original picture. Other formats are converted first.</small></span></label>
 <button class="btn main" id="start">Start processing</button><button class="btn" id="cancel" hidden>Cancel</button><progress id="bar" max="1" value="0" hidden></progress></div>
 <p id="status" role="status"></p><a id="download" class="btn main" hidden>Download video</a>
 <dialog id="ask"><h2>Optimize for TikTok?</h2><p>Yes makes the file smaller and under 100 MB. No continues without shrinking it.</p>
-<button class="btn main" id="opt">Yes</button><button class="btn" id="skip">No</button><button class="btn" id="back">Back</button></dialog></main><script src="js/faststart.js"></script><script type="module" src="js/method.js?v=12"></script><script src="fx.js?v=5"></script></body></html>
+<button class="btn main" id="opt">Yes</button><button class="btn" id="skip">No</button><button class="btn" id="back">Back</button></dialog></main><script src="js/faststart.js"></script><script type="module" src="js/method.js?v=13"></script><script src="fx.js?v=5"></script></body></html>
