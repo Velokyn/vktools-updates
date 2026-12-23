@@ -49,3 +49,4 @@ h2{background:linear-gradient(135deg,#fff0cf,#dcbf8a 45%,#a9844c);-webkit-backgr
 .ticker span{display:inline-block;animation:run 22s linear infinite}@keyframes run{to{transform:translateX(-50%)}}
 dialog{max-width:440px;padding:30px;border:1px solid var(--tan);border-radius:18px;background:var(--card);color:var(--cream)}
 dialog::backdrop{background:#000b;backdrop-filter:blur(8px)}dialog .btn{display:block;width:100%;margin:10px 0 0}
+.stage.tilt::before,.stage.tilt::after{display:none}
