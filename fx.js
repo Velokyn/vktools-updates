@@ -26,3 +26,6 @@ document.querySelectorAll('.tilt').forEach(function(el){el.onmousemove=function(
 // Smooth scrolling, same as the VK Tools page
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches){var ls=document.createElement('script');ls.src='https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js';
 ls.onload=function(){var L=new Lenis({lerp:.07,wheelMultiplier:.85,anchors:true});(function raf(t){L.raf(t);requestAnimationFrame(raf)})(0)};document.body.appendChild(ls)}
+// Scroll progress bar
+var pr=document.createElement('div');pr.id='prog';document.body.appendChild(pr);
+addEventListener('scroll',function(){var m=document.documentElement.scrollHeight-innerHeight;pr.style.transform='scaleX('+(m>0?scrollY/m:0)+')'},{passive:true});

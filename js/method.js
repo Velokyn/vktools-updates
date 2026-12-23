@@ -40,8 +40,12 @@ $('drop').ondragover = e => e.preventDefault();
 $('drop').ondrop = e => { e.preventDefault(); if (!$('start').disabled) pick(e.dataTransfer.files[0]); };
 $('cancel').onclick = () => job?.cancel();
 
-$('start').onclick = async () => {
-  const mode = document.querySelector('[name=mode]:checked').value;
+const selected = () => document.querySelector('[name=mode]:checked').value;
+$('start').onclick = () => selected() === 'small' ? run('small') : $('ask').showModal();
+$('opt').onclick = () => { $('ask').close(); document.querySelector('[value=small]').checked = true; run('small'); };
+$('keep').onclick = () => { $('ask').close(); run(selected()); };
+$('back').onclick = () => $('ask').close();
+async function run(mode) {
   const busy = on => { $('start').disabled = $('file').disabled = on; $('bar').hidden = !on; $('cancel').hidden = !on || mode === 'copy'; };
   busy(true); job = null; $('bar').value = 0; $('download').hidden = true; $('status').textContent = 'Working on your device…';
   try {
@@ -55,4 +59,4 @@ $('start').onclick = async () => {
   } catch (e) {
     $('status').textContent = e.name === 'ConversionCanceledError' ? 'Cancelled.' : e.message;
   } finally { busy(false); }
-};
+}
