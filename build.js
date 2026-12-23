@@ -1,5 +1,7 @@
 // Pages fade and rise into place, and fade out when you leave
 (function(){
+// Always open at the top unless the link points to a section
+if(!location.hash){history.scrollRestoration='manual';scrollTo(0,0);addEventListener('load',function(){scrollTo(0,0)})}
 if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 var css=document.createElement('style'),s='header{animation:appear .9s ease both}'+
 'main>*,body>section{animation:appear 1s cubic-bezier(.22,1,.36,1) backwards}';

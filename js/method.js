@@ -40,8 +40,10 @@ $('drop').ondragover = e => e.preventDefault();
 $('drop').ondrop = e => { e.preventDefault(); if (!$('start').disabled) pick(e.dataTransfer.files[0]); };
 $('cancel').onclick = () => job?.cancel();
 
-$('start').onclick = () => $('ask').showModal();
-for (const [id, mode] of [['opt', 'small'], ['max', 'max'], ['keep', 'copy']]) $(id).onclick = () => { $('ask').close(); run(mode); };
+const selected = () => document.querySelector('[name=mode]:checked').value;
+$('start').onclick = () => selected() === 'max' ? $('ask').showModal() : run(selected());
+$('opt').onclick = () => { $('ask').close(); document.querySelector('[value=small]').checked = true; run('small'); };
+$('skip').onclick = () => { $('ask').close(); run('max'); };
 $('back').onclick = () => $('ask').close();
 async function run(mode) {
   const busy = on => { $('start').disabled = $('file').disabled = on; $('bar').hidden = !on; $('cancel').hidden = !on || mode === 'copy'; };
